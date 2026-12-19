@@ -122,6 +122,7 @@ body.full #fsExit{display:block}
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arPad" checked> Hospital names</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arDepth"> Marine depth map</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arBt"> Bermuda Triangle</label>
+     <div class="row"><button class="btn" id="sceneSet">Drop scene point</button><button class="btn" id="sceneClr">Clear scene point</button></div>
      <div class="row"><button class="btn" id="baseN">Set North base</button><button class="btn" id="baseS">Set South base</button><button class="btn" id="baseX">Clear bases</button></div>
      <div id="areaMsg" class="mut" style="margin-top:6px">Tap a Set base button, then tap the map where that base is. Rings and shading draw around each base.</div></div>
    <div class="card" id="msnCard"><h2>Mission times</h2><div id="msnActive"></div><div id="msnLog" style="font-size:12px;margin-top:6px"></div>
@@ -203,7 +204,10 @@ function sceneInfo() {
   $('sceneInfo').innerHTML = '<table style="width:100%;font-size:12px"><tr class="mut"><td>From</td><td>Dist</td><td>Bearing to scene</td><td>At 140 kt</td></tr>' + (rows.join('') || '<tr><td colspan=4 class="mut">Set a base or wait for an aircraft position.</td></tr>') + '</table>' + (nh ? '<div style="margin-top:6px;font-size:12px">Nearest hospital: <b>' + esc(nh.p.n) + '</b>, ' + nh.d.toFixed(1) + ' nm, bearing ' + String(Math.round(brg(sceneLL, nh.p.ll))).padStart(3, '0') + '\u00b0 from scene</div>' : '') + '<div class="mut" style="font-size:11px;margin-top:4px">Straight-line estimates only.</div>';
 }
 let sceneMarker = null, sceneLL = null, placing = null;
-map.on('click', e => { if (placing) { setBase(placing, [e.latlng.lat, e.latlng.lng]); return; } sceneLL = [e.latlng.lat, e.latlng.lng]; if (sceneMarker) sceneMarker.setLatLng(sceneLL); else sceneMarker = L.marker(sceneLL, { title: 'Scene point' }).addTo(map).bindTooltip('Scene point', { permanent: true, direction: 'top' }); sceneInfo(); render(); });
+map.on('click', e => {
+  if (placing === 'SCENE') { placing = null; map.getContainer().style.cursor = ''; sceneLL = [e.latlng.lat, e.latlng.lng]; if (sceneMarker) sceneMarker.setLatLng(sceneLL); else sceneMarker = L.marker(sceneLL, { title: 'Scene point' }).addTo(map).bindTooltip('Scene point', { permanent: true, direction: 'top' }); sceneInfo(); render(); if ($('areaMsg')) $('areaMsg').textContent = ''; return; }
+  if (placing) { setBase(placing, [e.latlng.lat, e.latlng.lng]); return; }
+});
 
 function heliSvg(color) {
   return '<svg class="hel" width="44" height="44" viewBox="0 0 64 64"><g><path d="M32 8c3 0 5 3 5 7v12l17 6v4l-17-2v10l6 6v3l-11-3-11 3v-3l6-6V35l-17 2v-4l17-6V15c0-4 2-7 5-7z" fill="' + color + '" stroke="#05111c" stroke-width="1.5"/>' +
@@ -380,16 +384,30 @@ function render() {
 function nearest(a, dests, now) { const ll = curPos(a, now); if (!ll) return dests[0].id; let b = dests[0], bd = 1e9; dests.forEach(d => { const x = dist(ll, d.ll); if (x < bd) { bd = x; b = d; } }); return b.id; }
 
 /* ---------- traffic ---------- */
-const tMarks = []; let tBusy = false, tData = [];
+let tBusy = false, tData = [];
+const tMap = {};
 function drawTraffic() {
-  tMarks.forEach(m => map.removeLayer(m)); tMarks.length = 0;
-  if (!state.traffic) return;
-  const lab = map.getZoom() >= 9;
+  if (!state.traffic) { Object.keys(tMap).forEach(k => { map.removeLayer(tMap[k].m); delete tMap[k]; }); return; }
+  const lab = map.getZoom() >= 9, seen = {};
   tData.forEach(a => {
+    const key = a.id + '|' + (a.hex || ''); seen[key] = 1;
     const mil = a.mil, col = mil ? '#ff8a3d' : (a.heli ? '#7ee0ff' : '#9fb4c4');
-    const ic = L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: '<div style="position:relative"><svg width="16" height="16" viewBox="0 0 24 24" style="transform:rotate(' + a.trk + 'deg)"><path d="M12 2l2 8 8 4v2l-8-2v5l2 2v2l-4-1-4 1v-2l2-2v-5l-8 2v-2l8-4z" fill="' + col + '" stroke="#05111c" stroke-width=".8"/></svg>' + (lab ? '<span class="tl' + (mil ? ' mil' : '') + '">' + esc(a.id) + (a.alt != null ? ' ' + (a.alt === 'GND' ? 'GND' : Math.round(a.alt / 100)) : '') + '</span>' : '') + '</div>' });
-    tMarks.push(L.marker([a.lat, a.lon], { icon: ic, zIndexOffset: -100 }).addTo(map).bindPopup(() => trafficPopup(a)).on('popupopen', () => routeFill(a)).bindTooltip(esc(a.id) + (a.type ? ' ' + esc(a.type) : '') + ' ' + (a.alt === 'GND' ? 'GND' : (a.alt == null ? '--' : a.alt + ' ft')) + (a.gs != null ? ' ' + Math.round(a.gs) + ' kt' : '') + ' ' + aircraftClass(a).label.split(' ')[0]));
+    const txt = lab ? esc(a.id) + (a.alt != null ? ' ' + (a.alt === 'GND' ? 'GND' : Math.round(a.alt / 100)) : '') : '';
+    const ik = Math.round((a.trk || 0) / 5) + '|' + col + '|' + txt + '|' + (mil ? 1 : 0);
+    const mkIcon = () => L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: '<div style="position:relative"><svg width="16" height="16" viewBox="0 0 24 24" style="transform:rotate(' + a.trk + 'deg)"><path d="M12 2l2 8 8 4v2l-8-2v5l2 2v2l-4-1-4 1v-2l2-2v-5l-8 2v-2l8-4z" fill="' + col + '" stroke="#05111c" stroke-width=".8"/></svg>' + (lab ? '<span class="tl' + (mil ? ' mil' : '') + '">' + txt + '</span>' : '') + '</div>' });
+    const tip = esc(a.id) + (a.type ? ' ' + esc(a.type) : '') + ' ' + (a.alt === 'GND' ? 'GND' : (a.alt == null ? '--' : a.alt + ' ft')) + (a.gs != null ? ' ' + Math.round(a.gs) + ' kt' : '') + ' ' + aircraftClass(a).label.split(' ')[0];
+    let o = tMap[key];
+    if (!o) {
+      const m = L.marker([a.lat, a.lon], { icon: mkIcon(), zIndexOffset: -100 }).addTo(map);
+      o = tMap[key] = { m, ik, a };
+      m.bindPopup(() => trafficPopup(o.a), { autoPan: false }).on('popupopen', () => routeFill(o.a)).bindTooltip(tip);
+    } else {
+      o.a = a; o.m.setLatLng([a.lat, a.lon]);
+      if (o.ik !== ik) { o.ik = ik; o.m.setIcon(mkIcon()); }
+      const tt = o.m.getTooltip(); if (tt) tt.setContent(tip);
+    }
   });
+  Object.keys(tMap).forEach(k => { if (!seen[k] && !(tMap[k].m.isPopupOpen && tMap[k].m.isPopupOpen())) { map.removeLayer(tMap[k].m); delete tMap[k]; } });
 }
 function drawTrafficList() {
   const f = $('tfFilter').value, c = map.getCenter(), cc = [c.lat, c.lng];
@@ -444,7 +462,7 @@ async function loadTraffic() {
     tData = (o.ac || []).filter(a => a.lat != null && !AC[String(a.r || '').toUpperCase()]).slice(0, 400).map(a => ({
       id: String(a.r || (a.flight || '').trim() || a.hex || '?').toUpperCase(), type: a.t || '', lat: a.lat, lon: a.lon,
       alt: a.alt_baro === 'ground' ? 'GND' : (a.alt_baro != null ? +a.alt_baro : null), gs: a.gs != null ? +a.gs : null, trk: a.track || 0,
-      mil: !!(a.dbFlags & 1), heli: a.category === 'A7', desc: a.desc || '', own: a.ownOp || '', flight: (a.flight || '').trim(), cat: a.category || ''
+      mil: !!(a.dbFlags & 1), heli: a.category === 'A7', desc: a.desc || '', own: a.ownOp || '', flight: (a.flight || '').trim(), cat: a.category || '', hex: a.hex || ''
     }));
     drawTraffic(); drawTrafficList();
   } catch (e) { $('tfList').innerHTML = '<span class="mut">Traffic feed unavailable right now.</span>'; }
@@ -558,6 +576,8 @@ toggleLayer('arCounties', layCounties, loadCounties); toggleLayer('arAir', layAi
 $('arBases').onchange = drawBases; $('arRings').onchange = drawBases;
 function startPlace(w) { placing = w; map.getContainer().style.cursor = 'crosshair'; $('areaMsg').textContent = 'Tap the map where the ' + w + ' base is.'; }
 $('baseN').onclick = () => startPlace('NORTH'); $('baseS').onclick = () => startPlace('SOUTH');
+$('sceneSet').onclick = () => { placing = 'SCENE'; map.getContainer().style.cursor = 'crosshair'; $('areaMsg').textContent = 'Tap the map where the scene is.'; };
+$('sceneClr').onclick = () => { if (sceneMarker) { map.removeLayer(sceneMarker); sceneMarker = null; } sceneLL = null; $('sceneCard').style.display = 'none'; placing = null; map.getContainer().style.cursor = ''; $('areaMsg').textContent = ''; render(); };
 $('baseX').onclick = () => { try { localStorage.removeItem('opsmapBases'); } catch (e) {} placing = null; map.getContainer().style.cursor = ''; drawBases(); };
 drawBases();
 /* ---------- controls ---------- */
