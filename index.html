@@ -281,7 +281,9 @@ async function poll() {
 function drawSources() {
   $('srcs').innerHTML = Object.keys(srcHealth).map(n => { const h = srcHealth[n]; return '<span title="' + esc(h.err || 'ok') + '"><span class="dot" style="background:' + (h.ok ? 'var(--ok)' : 'var(--bad)') + '"></span>' + esc(n) + '</span>'; }).join(' &nbsp;');
   const anyOk = Object.values(srcHealth).some(h => h.ok), b = $('banner');
-  if (!anyOk && Object.keys(srcHealth).length) { b.style.display = 'block'; b.textContent = 'NO DATA: cannot reach any position source. Positions on screen are old. ' + Object.keys(srcHealth).map(n => n + ': ' + (srcHealth[n].err || 'error')).join(' | '); } else b.style.display = 'none';
+  if (anyOk) window._lastOk = Date.now(); else if (!window._firstBad) window._firstBad = Date.now();
+  const quiet = anyOk || (Date.now() - (window._lastOk || window._firstBad || Date.now())) < 45000;
+  if (!quiet && Object.keys(srcHealth).length) { b.style.display = 'block'; b.textContent = 'NO DATA: cannot reach any position source. Positions on screen are old. ' + Object.keys(srcHealth).map(n => n + ': ' + (srcHealth[n].err || 'error')).join(' | '); } else b.style.display = 'none';
 }
 function status(a, now) {
   if (!a.fix) return { k: 'none', label: 'NO ADS-B', age: null };
