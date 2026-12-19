@@ -153,6 +153,7 @@ async function getJson(url, ms, headers) {
 
 /* ---------- map ---------- */
 const map = L.map('map', { zoomControl: true, attributionControl: true }).setView(CONFIG.center, CONFIG.zoom);
+const RELAY = 'https://rlsbxdksztwezncpbdgu.supabase.co/functions/v1/adsb-proxy';
 const tileDark = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, maxNativeZoom: 16, attribution: 'Tiles &copy; Esri' });
 const tileLight = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
 tileDark.addTo(map);
@@ -249,6 +250,7 @@ async function poll() {
   const my = mySettings();
   if (my.url) jobs.push(['Your feed', getJson(my.url.replace('{tails}', regs), 9000, my.key && my.hdr ? { [my.hdr]: my.key } : null).then(o => (o && o.ac) ? normAdsb(o, 'Your feed') : normFollow(o))]);
   else if (CONFIG.followUrl) jobs.push(['Your feed', getJson(CONFIG.followUrl).then(normFollow)]);
+  jobs.push(['relay', getJson(RELAY + '?tails=' + regs).then(o => normAdsb(o, 'relay'))]);
   jobs.push(['adsb.lol', getJson('https://api.adsb.lol/v2/reg/' + regs).then(o => normAdsb(o, 'adsb.lol'))]);
   jobs.push(['airplanes.live', getJson('https://api.airplanes.live/v2/reg/' + regs).then(o => normAdsb(o, 'airplanes.live'))]);
   jobs.push(['adsb.one', getJson('https://api.adsb.one/v2/reg/' + regs).then(o => normAdsb(o, 'adsb.one'))]);
@@ -356,7 +358,7 @@ async function loadTraffic() {
   if (tBusy) return; tBusy = true;
   try {
     const c = map.getCenter(), r = Math.min(150, Math.max(15, Math.round(dist([c.lat, c.lng], [map.getBounds().getNorth(), c.lng]))));
-    const o = await getJson('https://api.airplanes.live/v2/point/' + c.lat.toFixed(3) + '/' + c.lng.toFixed(3) + '/' + r, 9000);
+    const o = await getJson(RELAY + '?lat=' + c.lat.toFixed(3) + '&lon=' + c.lng.toFixed(3) + '&r=' + r, 9000);
     tData = (o.ac || []).filter(a => a.lat != null && !AC[String(a.r || '').toUpperCase()]).slice(0, 400).map(a => ({
       id: String(a.r || (a.flight || '').trim() || a.hex || '?').toUpperCase(), type: a.t || '', lat: a.lat, lon: a.lon,
       alt: a.alt_baro === 'ground' ? 'GND' : (a.alt_baro != null ? +a.alt_baro : null), gs: a.gs != null ? +a.gs : null, trk: a.track || 0,
