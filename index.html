@@ -66,9 +66,25 @@ table.tf{width:100%;border-collapse:collapse;font-size:12px}table.tf td,table.tf
   <button class="tg" id="tgLight">Light map</button>
   <a class="btn" id="lnkWorld" target="_blank" rel="noopener" style="text-decoration:none" href="https://globe.airplanes.live/">World map</a>
   <a class="btn dispatch-only" id="lnkAdsbx" target="_blank" rel="noopener" style="text-decoration:none" href="https://globe.adsbexchange.com/">ADS-B Exchange</a>
+  <button class="btn dispatch-only" id="btnSet">Settings</button>
   <button class="btn" id="tgMode">Crew view</button>
  </header>
  <div id="banner"></div>
+<div id="setBox" style="display:none;position:fixed;inset:0;background:#000a;z-index:2000;align-items:center;justify-content:center;padding:14px">
+ <div class="card" style="max-width:520px;width:100%;margin:0;max-height:92vh;overflow:auto">
+  <h2>Your own tracking feed <span class="sp"></span><button class="btn" id="setClose">Close</button></h2>
+  <div class="mut">Optional. Without this, the map uses public ADS-B. Your settings stay in this browser only. They are never saved in the page or sent to GitHub.</div>
+  <label class="mut" style="display:block;margin-top:8px">Feed address (must start with https). Use {tails} where the three tail numbers go.</label>
+  <input id="setUrl" type="url" placeholder="https://example.com/api/v2/reg/{tails}" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)">
+  <label class="mut" style="display:block;margin-top:8px">API key header name (if the service uses one)</label>
+  <input id="setHdr" type="text" placeholder="api-auth" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)">
+  <label class="mut" style="display:block;margin-top:8px">API key <span id="setKeyState"></span></label>
+  <input id="setKey" type="password" autocomplete="off" placeholder="paste key here" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)">
+  <div class="row"><button class="btn on" id="setSave">Save and test</button><button class="btn" id="setClear">Remove my feed</button></div>
+  <div id="setMsg" class="mut" style="margin-top:8px"></div>
+  <div class="note">The service has to allow requests from web pages (a setting called CORS). If the test says it cannot reach the feed, that is the usual reason, and a small relay would be needed. Do not share this page after saving a key on a shared computer.</div>
+ </div>
+</div>
  <main>
   <div id="map"></div>
   <aside>
@@ -116,7 +132,7 @@ function dist(a, b) { const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]); co
 function move(ll, trackDeg, nm) { const d = nm / R_NM, t = rad(trackDeg), la = rad(ll[0]), lo = rad(ll[1]); const la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(t)); const lo2 = lo + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2)); return [deg(la2), deg(lo2)]; }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function fmtAge(s) { return s < 90 ? Math.round(s) + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h'; }
-async function getJson(url, ms) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 8000); try { const r = await fetch(url, { signal: c.signal, cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(t); } }
+async function getJson(url, ms, headers) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 8000); try { const r = await fetch(url, { signal: c.signal, cache: 'no-store', headers: headers || undefined }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(t); } }
 
 /* ---------- map ---------- */
 const map = L.map('map', { zoomControl: true, attributionControl: true }).setView(CONFIG.center, CONFIG.zoom);
@@ -168,6 +184,25 @@ function startRadarLoop() {
 /* ---------- aircraft data ---------- */
 const AC = {}; FLEET.forEach(f => AC[f.tail] = { f, fix: null, src: '', trail: [], target: '' });
 const srcHealth = {};
+function mySettings() { try { return JSON.parse(localStorage.getItem('opsmapFeed') || '{}') || {}; } catch (e) { return {}; } }
+function saveSettings(o) { try { if (o) localStorage.setItem('opsmapFeed', JSON.stringify(o)); else localStorage.removeItem('opsmapFeed'); return true; } catch (e) { return false; } }
+function openSettings() { const m = mySettings(); $('setUrl').value = m.url || ''; $('setHdr').value = m.hdr || ''; $('setKey').value = ''; $('setKeyState').textContent = m.key ? '(a key is saved; leave blank to keep it)' : ''; $('setMsg').textContent = ''; $('setBox').style.display = 'flex'; }
+$('btnSet').onclick = openSettings; $('setClose').onclick = () => { $('setBox').style.display = 'none'; };
+$('setClear').onclick = () => { saveSettings(null); $('setUrl').value = ''; $('setHdr').value = ''; $('setKey').value = ''; $('setKeyState').textContent = ''; $('setMsg').textContent = 'Removed. The map uses public ADS-B only.'; delete srcHealth['Your feed']; poll(); };
+$('setSave').onclick = async () => {
+  const url = $('setUrl').value.trim(), hdr = $('setHdr').value.trim(), old = mySettings(), key = $('setKey').value.trim() || old.key || '';
+  if (!/^https:\/\//i.test(url)) { $('setMsg').textContent = 'The address must start with https://'; return; }
+  if (hdr && !/^[A-Za-z0-9-]+$/.test(hdr)) { $('setMsg').textContent = 'The header name can only use letters, numbers and dashes.'; return; }
+  if (!saveSettings({ url, hdr, key })) { $('setMsg').textContent = 'This browser would not save the settings.'; return; }
+  $('setKey').value = ''; $('setKeyState').textContent = key ? '(a key is saved; leave blank to keep it)' : '';
+  $('setMsg').textContent = 'Testing';
+  try {
+    const o = await getJson(url.replace('{tails}', FLEET.map(f => f.tail).join(',')), 9000, key && hdr ? { [hdr]: key } : null);
+    const n = ((o && o.ac) ? normAdsb(o, 'Your feed') : normFollow(o)).filter(p => !p.none).length;
+    $('setMsg').textContent = 'Connected. ' + n + ' of 3 helicopters have a position right now.';
+  } catch (e) { $('setMsg').textContent = 'Could not use that feed: ' + (e && e.message || e) + '. Check the address, the key, and that the service allows web pages.'; }
+  poll();
+};
 function normAdsb(o, srcName) {
   const out = [];
   (o && (o.ac || o.aircraft) || []).forEach(a => {
@@ -187,14 +222,16 @@ function normFollow(o) {
     if (lat == null || lon == null) return;
     const ts = a.ts || a.time || a.timestamp, t = ts ? (typeof ts === 'number' ? (ts < 1e12 ? ts * 1000 : ts) : Date.parse(ts)) : Date.now();
     const alt = a.alt_ft != null ? +a.alt_ft : (a.alt != null ? +a.alt : null);
-    out.push({ tail, lat: +lat, lon: +lon, alt, ground: !!a.ground, gs: a.gs_kt != null ? +a.gs_kt : (a.gs != null ? +a.gs : (a.speed != null ? +a.speed : null)), trk: a.track_deg != null ? +a.track_deg : (a.track != null ? +a.track : (a.heading != null ? +a.heading : null)), sq: a.squawk || '', t, src: 'Flight-following' });
+    out.push({ tail, lat: +lat, lon: +lon, alt, ground: !!a.ground, gs: a.gs_kt != null ? +a.gs_kt : (a.gs != null ? +a.gs : (a.speed != null ? +a.speed : null)), trk: a.track_deg != null ? +a.track_deg : (a.track != null ? +a.track : (a.heading != null ? +a.heading : null)), sq: a.squawk || '', t, src: 'Your feed' });
   });
   return out;
 }
 async function poll() {
   const regs = FLEET.map(f => f.tail).join(',');
   const jobs = [];
-  if (CONFIG.followUrl) jobs.push(['Flight-following', getJson(CONFIG.followUrl).then(normFollow)]);
+  const my = mySettings();
+  if (my.url) jobs.push(['Your feed', getJson(my.url.replace('{tails}', regs), 9000, my.key && my.hdr ? { [my.hdr]: my.key } : null).then(o => (o && o.ac) ? normAdsb(o, 'Your feed') : normFollow(o))]);
+  else if (CONFIG.followUrl) jobs.push(['Your feed', getJson(CONFIG.followUrl).then(normFollow)]);
   jobs.push(['adsb.lol', getJson('https://api.adsb.lol/v2/reg/' + regs).then(o => normAdsb(o, 'adsb.lol'))]);
   jobs.push(['airplanes.live', getJson('https://api.airplanes.live/v2/reg/' + regs).then(o => normAdsb(o, 'airplanes.live'))]);
   jobs.push(['adsb.one', getJson('https://api.adsb.one/v2/reg/' + regs).then(o => normAdsb(o, 'adsb.one'))]);
@@ -207,8 +244,8 @@ async function poll() {
     r.value.forEach(p => {
       if (p.none) { best[p.tail] = best[p.tail] || { none: true, src: p.src }; return; }
       const cur = best[p.tail];
-      const pri = p.src === 'Flight-following' ? 1 : 0;
-      if (!cur || cur.none || p.t > cur.t + (pri ? 1e9 : 0) || (cur.src === 'Flight-following' && p.t > cur.t + 30000)) best[p.tail] = p;
+      const pri = p.src === 'Your feed' ? 1 : 0;
+      if (!cur || cur.none || p.t > cur.t + (pri ? 1e9 : 0) || (cur.src === 'Your feed' && p.t > cur.t + 30000)) best[p.tail] = p;
     });
   });
   Object.keys(best).forEach(tail => {
