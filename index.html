@@ -59,6 +59,11 @@ body.full main{grid-template-columns:1fr;grid-template-rows:1fr}
 body.full #banner{position:fixed;top:0;left:0;right:0;z-index:1200}
 #fsExit{display:none;position:fixed;top:10px;right:10px;z-index:1300;background:#16324a;color:#fff;border:1px solid #5aa9e6;border-radius:8px;padding:10px 14px;font-size:15px;font-weight:700}
 body.full #fsExit{display:block}
+@keyframes redflash{0%,100%{background:#ff1744;color:#fff}50%{background:#5a0010;color:#ffb3bd}}
+@keyframes redfill{0%,100%{fill:#ff1744;stroke:#fff}50%{fill:#5a0010;stroke:#ff1744}}
+.nogo{animation:redfill .9s infinite}
+.nogoBox{animation:redflash .9s infinite;border-radius:6px;padding:4px 6px}
+#nogoBar{display:none;font-weight:800;text-align:center;padding:8px;font-size:15px;animation:redflash .9s infinite}
 </style>
 </head>
 <body>
@@ -79,7 +84,7 @@ body.full #fsExit{display:block}
   <button class="btn dispatch-only" id="btnSet">Settings</button>
   <button class="btn" id="tgMode">Crew view</button>
  </header>
- <div id="banner"></div>
+ <div id="banner"></div><div id="nogoBar"></div>
 <div id="setBox" style="display:none;position:fixed;inset:0;background:#000a;z-index:2000;align-items:center;justify-content:center;padding:14px">
  <div class="card" style="max-width:520px;width:100%;margin:0;max-height:92vh;overflow:auto">
   <h2>Your own tracking feed <span class="sp"></span><button class="btn" id="setClose">Close</button></h2>
@@ -426,15 +431,32 @@ function plainWx(m) {
   const t = m.obsTime ? new Date(m.obsTime * 1000) : null; if (t) out.push('observed ' + Math.max(0, Math.round((Date.now() - t) / 60000)) + ' min ago');
   const s = out.join(', '); return s.charAt(0).toUpperCase() + s.slice(1) + '.';
 }
+const NOGO_CEIL = 500; /* ft: ceiling at or below this is not flyable VFR for Trauma Star */
+function ceilOf(m) { let c = null; (m.clouds || []).forEach(x => { if ((x.cover === 'BKN' || x.cover === 'OVC' || x.cover === 'VV') && x.base != null && (c == null || x.base < c)) c = +x.base; }); return c; }
+function wxNoGo(m) {
+  const why = [], c = ceilOf(m), w = String(m.wxString || '');
+  if (c != null && c <= NOGO_CEIL) why.push('ceiling ' + c.toLocaleString() + ' ft');
+  if (/(^|\s)[-+]?(VC)?(MI|BC|PR|BL|DR)?FG/.test(w) || /\bFG\b/.test(w)) why.push('fog');
+  const cat = m.fltCat || (typeof tafCat === 'function' ? tafCat(m) : 'VFR');
+  if (!why.length && (cat === 'IFR' || cat === 'LIFR')) { const v = m.visib == null ? null : parseFloat(String(m.visib).replace('+', '')); why.push(v != null && v < 3 ? 'visibility ' + v + ' mi' : 'below VFR minimums'); }
+  return why.join(', ');
+}
 const layWx = L.layerGroup().addTo(map);
+let prevNoGo = {};
 const CATCOL = { VFR: '#3ecf6a', MVFR: '#4aa3ff', IFR: '#ef5350', LIFR: '#d63aa8', U: '#93a9bb' };
 async function loadMetars() {
   try {
     let arr; try { arr = await getJson(RELAY + '?metar=' + METAR_IDS.join(','), 9000); } catch (e) { arr = await getJson('https://aviationweather.gov/api/data/metar?ids=' + METAR_IDS.join(',') + '&format=json', 9000); }
     const nm = m => APT[m.icaoId] || m.name || m.icaoId;
-    $('metars').innerHTML = (arr || []).map(m => { const cat = m.fltCat || 'U'; return '<div class="metar" style="display:block;margin:8px 0"><div><b style="min-width:0">' + esc(nm(m)) + '</b> <span class="mut">(' + esc(m.icaoId) + ')</span> <span class="cat ' + esc(cat) + '">' + esc(cat) + '</span> <span class="mut">' + esc(CATWORD[cat] || '') + '</span></div><div style="margin-top:2px">' + esc(plainWx(m)) + '</div></div>'; }).join('') || '<span class="mut">No reports</span>';
+    $('metars').innerHTML = (arr || []).map(m => { const cat = m.fltCat || 'U', ng = wxNoGo(m); return '<div class="metar' + (ng ? ' nogoBox' : '') + '" style="display:block;margin:8px 0"><div><b style="min-width:0">' + esc(nm(m)) + '</b> <span class="mut">(' + esc(m.icaoId) + ')</span> <span class="cat ' + esc(cat) + '">' + esc(cat) + '</span> <span class="mut">' + esc(CATWORD[cat] || '') + '</span></div>' + (ng ? '<div style="font-weight:800">VFR NOT ALLOWED: ' + esc(ng) + '</div>' : '') + '<div style="margin-top:2px">' + esc(plainWx(m)) + '</div></div>'; }).join('') || '<span class="mut">No reports</span>';
+    const bad = {}; (arr || []).forEach(m => { const ng = wxNoGo(m); if (ng) bad[m.icaoId] = ng; });
+    const bar = $('nogoBar'), ids = Object.keys(bad);
+    bar.style.display = ids.length ? 'block' : 'none';
+    bar.textContent = ids.length ? 'VFR NOT ALLOWED: ' + ids.map(k => (APT[k] || k) + ' (' + bad[k] + ')').join('; ') : '';
+    ids.forEach(k => { if (!prevNoGo[k] && Object.keys(prevNoGo).length + 1 > 0 && window._wxSeen) toast('VFR not allowed at ' + (APT[k] || k) + ': ' + bad[k], true); });
+    prevNoGo = bad; window._wxSeen = true;
     layWx.clearLayers();
-    (arr || []).forEach(m => { if (m.lat == null || m.lon == null) return; const cat = m.fltCat || 'U'; L.circleMarker([m.lat, m.lon], { radius: 9, color: '#fff', weight: 2, fillColor: CATCOL[cat] || CATCOL.U, fillOpacity: .95 }).addTo(layWx).bindTooltip(esc(APT[m.icaoId] || m.icaoId) + ' ' + cat, { permanent: true, direction: 'bottom', className: 'padLbl' }).bindPopup('<b>' + esc(APT[m.icaoId] || m.icaoId) + '</b> ' + cat + '<br>' + esc(plainWx(m)) + '<br><span class="mut">' + esc(m.rawOb || '') + '</span>'); });
+    (arr || []).forEach(m => { if (m.lat == null || m.lon == null) return; const cat = m.fltCat || 'U'; L.circleMarker([m.lat, m.lon], { radius: 9, color: '#fff', weight: 2, fillColor: CATCOL[cat] || CATCOL.U, fillOpacity: .95, className: wxNoGo(m) ? 'nogo' : '' }).addTo(layWx).bindTooltip(esc(APT[m.icaoId] || m.icaoId) + ' ' + cat, { permanent: true, direction: 'bottom', className: 'padLbl' }).bindPopup('<b>' + esc(APT[m.icaoId] || m.icaoId) + '</b> ' + cat + '<br>' + esc(plainWx(m)) + '<br><span class="mut">' + esc(m.rawOb || '') + '</span>'); });
   } catch (e) { $('metars').innerHTML = '<span class="mut">Weather reports unavailable right now.</span>'; }
 }
 /* ---------- map areas ---------- */
@@ -555,7 +577,7 @@ async function tripGo() {
   if (near.length) {
     try {
       const arr = await getJson(RELAY + '?taf=' + near.join(','), 12000);
-      tf = '<div style="margin-top:6px"><b>Airport forecasts near the route</b> <span class="mut">(official, TAF)</span></div>' + (arr || []).map(t => { const nowS = Date.now() / 1000; const p = (t.fcsts || []).filter(f => f.timeTo > nowS).slice(0, 4); return '<div style="margin-top:4px"><b>' + esc(APT[t.icaoId] || t.icaoId) + '</b></div>' + p.map(f => { const c = tafCat(f); return '<div style="font-size:12px"><span class="cat ' + c + '">' + c + '</span> ' + hhmm(f.timeFrom) + ' to ' + hhmm(f.timeTo) + ': ' + esc(plainWx(Object.assign({}, f, { obsTime: null }))) + '</div>'; }).join(''); }).join('') || '<div class="mut">No airport forecasts returned.</div>';
+      tf = '<div style="margin-top:6px"><b>Airport forecasts near the route</b> <span class="mut">(official, TAF)</span></div>' + (arr || []).map(t => { const nowS = Date.now() / 1000; const p = (t.fcsts || []).filter(f => f.timeTo > nowS).slice(0, 4); return '<div style="margin-top:4px"><b>' + esc(APT[t.icaoId] || t.icaoId) + '</b></div>' + p.map(f => { const c = tafCat(f); const ng = wxNoGo(f); return '<div style="font-size:12px"' + (ng ? ' class="nogoBox"' : '') + '><span class="cat ' + c + '">' + c + '</span> ' + hhmm(f.timeFrom) + ' to ' + hhmm(f.timeTo) + (ng ? ' <b>VFR NOT ALLOWED: ' + esc(ng) + '</b>' : '') + ': ' + esc(plainWx(Object.assign({}, f, { obsTime: null }))) + '</div>'; }).join(''); }).join('') || '<div class="mut">No airport forecasts returned.</div>';
     } catch (e) { tf = '<div class="mut" style="margin-top:6px">Airport forecasts unavailable right now.</div>'; }
   } else tf = '<div class="mut" style="margin-top:6px">No monitored airports within 30 nm of this route.</div>';
   out.innerHTML = h + tf + '<div class="mut" style="margin-top:6px;font-size:11px">Planning aid only. Use official weather briefings for flight decisions.</div>';
