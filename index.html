@@ -82,8 +82,8 @@ body.full #fsExit{display:block}
   <span class="sp"></span>
   <span class="src" id="srcs">sources: starting</span>
   <button class="tg on" id="tgRadar">Radar</button>
-  <button class="tg dispatch-only" id="tgSat">Clouds</button>
-  <button class="tg on dispatch-only" id="tgTraffic">Traffic</button>
+  <button class="tg" id="tgSat">Clouds</button>
+  <button class="tg on" id="tgTraffic">Traffic</button>
   <button class="tg" id="tgLight">Light map</button>
   <button class="btn" id="sndBtn" title="Tones when an aircraft changes status. Tap anywhere once so the browser allows sound.">Sound alerts: on</button>
   <button class="btn" id="fsBtn" title="Show only the map">Full screen map</button>
@@ -567,8 +567,8 @@ flip('tgSat', 'sat', () => { if (satLayer) { state.sat ? satLayer.addTo(map) : m
 flip('tgTraffic', 'traffic', loadTraffic);
 flip('tgLight', 'light', () => { if (state.light) { map.removeLayer(tileDark); tileLight.addTo(map); } else { map.removeLayer(tileLight); tileDark.addTo(map); } });
 $('tgSat').classList.toggle('on', false); $('tgLight').classList.toggle('on', false);
-$('tgMode').onclick = () => { state.crew = !state.crew; document.body.classList.toggle('crew', state.crew); $('tgMode').textContent = state.crew ? 'Dispatch view' : 'Crew view'; if (state.crew) { state.traffic = false; drawTraffic(); } setTimeout(() => map.invalidateSize(), 50); try { localStorage.setItem('opsmapMode', state.crew ? 'crew' : 'dispatch'); } catch (e) {} };
-try { if (localStorage.getItem('opsmapMode') === 'crew' || (matchMedia('(max-width:820px)').matches && localStorage.getItem('opsmapMode') !== 'dispatch')) $('tgMode').click(); } catch (e) {}
+$('tgMode').onclick = () => { state.crew = !state.crew; document.body.classList.toggle('crew', state.crew); $('tgMode').textContent = state.crew ? 'Dispatch view' : 'Crew view';  setTimeout(() => map.invalidateSize(), 50); try { localStorage.setItem('opsmapMode', state.crew ? 'crew' : 'dispatch'); } catch (e) {} };
+try { if (localStorage.getItem('opsmapMode') === 'crew' ) $('tgMode').click(); } catch (e) {}
 /* ---------- start ---------- */
 
 /* ---------- trip weather ---------- */
