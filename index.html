@@ -84,7 +84,7 @@ body.full #fsExit{display:block}
   <button class="btn dispatch-only" id="btnSet">Settings</button>
   <button class="btn" id="tgMode">Crew view</button>
  </header>
- <div id="banner"></div><div id="nogoBar"></div>
+ <div id="banner"></div><div id="nogoBar"></div><div id="routeBar" style="display:none"></div>
 <div id="setBox" style="display:none;position:fixed;inset:0;background:#000a;z-index:2000;align-items:center;justify-content:center;padding:14px">
  <div class="card" style="max-width:520px;width:100%;margin:0;max-height:92vh;overflow:auto">
   <h2>Your own tracking feed <span class="sp"></span><button class="btn" id="setClose">Close</button></h2>
@@ -118,7 +118,7 @@ body.full #fsExit{display:block}
    <div class="card" id="msnCard"><h2>Mission times</h2><div id="msnActive"></div><div id="msnLog" style="font-size:12px;margin-top:6px"></div>
     <div class="row" style="margin-top:6px"><button class="btn" id="msnCopy">Copy log</button><button class="btn" id="msnClear">Clear log</button></div></div>
    <div class="card" id="tripCard"><h2>Trip weather forecast</h2>
-    <div class="row" style="gap:6px;flex-wrap:wrap"><label class="mut">Takeoff <select id="tpFrom" style="max-width:190px"></select></label><label class="mut">Landing <select id="tpTo" style="max-width:190px"></select></label><button class="btn" id="tpGo">Check weather</button></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><label class="mut">Takeoff <select id="tpFrom" style="max-width:190px"></select></label><label class="mut">Landing <select id="tpTo" style="max-width:190px"></select></label><button class="btn" id="tpGo">Direct route</button><button class="btn" id="tpChain">Island chain route</button></div>
     <div id="tpOut" class="mut" style="margin-top:6px;font-size:12px">Pick a takeoff and a landing point. A scene point or a base you set will also appear in the lists.</div></div>
    <div class="card" id="sceneCard" style="display:none"><h2>Scene point</h2><div id="sceneInfo"></div></div>
    <div class="card" id="wx"><h2>Airport weather</h2><div id="metars" class="mut">Loading</div></div>
@@ -218,6 +218,7 @@ async function loadWeatherMaps() {
     radarLayers.forEach(l => map.removeLayer(l)); radarLayers = [];
     const fr = ((d.radar && d.radar.past) || []).slice(-6).concat((d.radar && d.radar.nowcast) || []);
     radarFrames = fr;
+    window._rv = { host, path: ((d.radar && d.radar.past) || []).slice(-1)[0] ? d.radar.past.slice(-1)[0].path : null };
     radarLayers = fr.map(f => L.tileLayer(host + f.path + '/256/{z}/{x}/{y}/2/1_1.png', { opacity: 0, maxNativeZoom: 7, maxZoom: 18, zIndex: 400 }));
     radarLayers.forEach(l => l.addTo(map));
     radarIdx = Math.max(0, fr.length - 1 - ((d.radar && d.radar.nowcast ? d.radar.nowcast.length : 0)));
@@ -455,7 +456,7 @@ async function loadMetars() {
     bar.textContent = ids.length ? 'VFR NOT ALLOWED: ' + ids.map(k => (APT[k] || k) + ' (' + bad[k] + ')').join('; ') : '';
     ids.forEach(k => { if (!prevNoGo[k] && Object.keys(prevNoGo).length + 1 > 0 && window._wxSeen) toast('VFR not allowed at ' + (APT[k] || k) + ': ' + bad[k], true, 'yelp'); });
     prevNoGo = bad; window._wxSeen = true;
-    layWx.clearLayers();
+    layWx.clearLayers(); window._metars = arr || [];
     (arr || []).forEach(m => { if (m.lat == null || m.lon == null) return; const cat = m.fltCat || 'U'; L.circleMarker([m.lat, m.lon], { radius: 9, color: '#fff', weight: 2, fillColor: CATCOL[cat] || CATCOL.U, fillOpacity: .95, className: wxNoGo(m) ? 'nogo' : '' }).addTo(layWx).bindTooltip(esc(APT[m.icaoId] || m.icaoId) + ' ' + cat, { permanent: true, direction: 'bottom', className: 'padLbl' }).bindPopup('<b>' + esc(APT[m.icaoId] || m.icaoId) + '</b> ' + cat + '<br>' + esc(plainWx(m)) + '<br><span class="mut">' + esc(m.rawOb || '') + '</span>'); });
   } catch (e) { $('metars').innerHTML = '<span class="mut">Weather reports unavailable right now.</span>'; }
 }
@@ -554,15 +555,84 @@ let tripLine = null;
 const WMO = { 0: 'clear', 1: 'mostly clear', 2: 'partly cloudy', 3: 'overcast', 45: 'fog', 48: 'fog', 51: 'light drizzle', 53: 'drizzle', 55: 'heavy drizzle', 61: 'light rain', 63: 'rain', 65: 'heavy rain', 80: 'light showers', 81: 'showers', 82: 'heavy showers', 95: 'thunderstorms', 96: 'thunderstorms with hail', 99: 'thunderstorms with hail' };
 function tafCat(f) { let ceil = null; (f.clouds || []).forEach(c => { if ((c.cover === 'BKN' || c.cover === 'OVC' || c.cover === 'VV') && c.base != null && (ceil == null || c.base < ceil)) ceil = c.base; }); const v = f.visib == null ? 10 : parseFloat(String(f.visib).replace('+', '')); if (v < 1 || (ceil != null && ceil < 500)) return 'LIFR'; if (v < 3 || (ceil != null && ceil < 1000)) return 'IFR'; if (v <= 5 || (ceil != null && ceil < 3000)) return 'MVFR'; return 'VFR'; }
 function hhmm(t) { return new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
-async function tripGo() {
+/* ---- route weather verdict ---- */
+const RT = { strongNoGoNm: 10, anyCautionNm: 10, strongCautionNm: 25, gustCaution: 25, visNoGo: 3, visCaution: 5, rainProbCaution: 60, hoursNoGo: 3, hoursCaution: 6 };
+const tileCache = {};
+function tileImg(z, x, y) {
+  const rv = window._rv; if (!rv || !rv.path) return Promise.resolve(null); const k = z + '/' + x + '/' + y;
+  if (!tileCache[k] || Date.now() - tileCache[k].t > 240000) tileCache[k] = { t: Date.now(), p: new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.getImageData(0, 0, 1, 1); res(g); } catch (e) { res(null); } }; im.onerror = () => res(null); im.src = rv.host + rv.path + '/256/' + k + '/2/1_1.png'; setTimeout(() => res(null), 8000); }) };
+  return tileCache[k].p;
+}
+async function radarAt(lat, lon) {
+  const z = 7, n = 2 ** z, x = (lon + 180) / 360 * n, la = lat * Math.PI / 180, y = (1 - Math.log(Math.tan(la) + 1 / Math.cos(la)) / Math.PI) / 2 * n;
+  const g = await tileImg(z, Math.floor(x), Math.floor(y)); if (!g) return null;
+  const d = g.getImageData(Math.floor((x % 1) * 256), Math.floor((y % 1) * 256), 1, 1).data;
+  if (d[3] < 25) return 0; return (d[0] > d[2] + 30) ? 2 : 1;
+}
+async function radarScan(A, B) {
+  const len = dist(A, B), steps = Math.max(2, Math.ceil(len / 4)), pts = [], br = brg(A, B), ret = { near: 0, strongNear: 0, strongWide: 0, ok: true };
+  for (let i = 0; i <= steps; i++) { const base = move(A, br, len * i / steps); pts.push([base, 0]); [90, 270].forEach(o => { [10, 25].forEach(r => pts.push([move(base, (br + o) % 360, r), r])); }); }
+  const vals = await Promise.all(pts.map(p => radarAt(p[0][0], p[0][1])));
+  if (vals.every(v => v == null)) return { ok: false };
+  pts.forEach((p, i) => { const v = vals[i]; if (!v) return; const r = p[1]; if (r <= RT.anyCautionNm) { ret.near++; if (v === 2 && r <= RT.strongNoGoNm) ret.strongNear++; } if (v === 2 && r <= RT.strongCautionNm) ret.strongWide++; });
+  return ret;
+}
+const CHAIN = [[24.556, -81.759], [24.585, -81.668], [24.655, -81.54], [24.667, -81.37], [24.69, -81.20], [24.726, -81.051], [24.82, -80.81], [24.92, -80.63], [25.011, -80.516], [25.087, -80.447], [25.30, -80.38], [25.47, -80.33], [25.60, -80.28], [25.72, -80.22]];
+function nearIdx(ll) { let bi = 0, bd = 1e9; CHAIN.forEach((c, i) => { const d = dist(c, ll); if (d < bd) { bd = d; bi = i; } }); return bi; }
+function chainPath(A, B) {
+  const ia = nearIdx(A), ib = nearIdx(B), mid = [];
+  if (ia <= ib) for (let i = ia; i <= ib; i++) mid.push(CHAIN[i]); else for (let i = ia; i >= ib; i--) mid.push(CHAIN[i]);
+  return [A].concat(mid, [B]);
+}
+function pathLen(p) { let t = 0; for (let i = 1; i < p.length; i++) t += dist(p[i - 1], p[i]); return t; }
+function pointAt(p, f) { const tot = pathLen(p); let want = tot * f; for (let i = 1; i < p.length; i++) { const d = dist(p[i - 1], p[i]); if (want <= d || i === p.length - 1) { const k = d ? Math.min(1, want / d) : 0; return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k]; } want -= d; } return p[0]; }
+async function radarScanPath(p) { const rs = []; for (let i = 1; i < p.length; i++) { if (dist(p[i - 1], p[i]) < .5) continue; rs.push(await radarScan(p[i - 1], p[i])); } if (!rs.length || rs.every(r => !r.ok)) return { ok: false }; const t = { ok: true, near: 0, strongNear: 0, strongWide: 0 }; rs.forEach(r => { if (r.ok) { t.near += r.near; t.strongNear += r.strongNear; t.strongWide += r.strongWide; } }); return t; }
+function verdict(fcs, metars, tafs, radar, names) {
+  const nogo = [], caut = [], nowS = Date.now() / 1000;
+  fcs.forEach((r, i) => { const nm = (names || ['takeoff', 'midpoint', 'landing'])[i]; if (!r || !r.hourly) return; const H = r.hourly;
+    for (let k = 0; k < Math.min(8, H.time.length); k++) { const code = H.weather_code[k], gust = H.wind_gusts_10m[k], vis = H.visibility[k] != null ? H.visibility[k] / 1609.34 : null, pp = H.precipitation_probability[k];
+      if (code >= 95 && k <= RT.hoursNoGo) nogo.push('thunderstorms forecast near ' + nm + ' within ' + Math.max(k, 1) + ' h');
+      else if (code >= 95 && k <= RT.hoursCaution) caut.push('thunderstorms possible near ' + nm + ' in ' + k + ' h');
+      if (k <= 4) { if (vis != null && vis < RT.visNoGo) nogo.push('visibility ' + vis.toFixed(1) + ' mi near ' + nm); else if (vis != null && vis < RT.visCaution) caut.push('reduced visibility near ' + nm); if (gust >= RT.gustCaution) caut.push('gusts ' + Math.round(gust) + ' kt near ' + nm); if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) caut.push('rain near ' + nm); else if (pp != null && pp >= RT.rainProbCaution) caut.push('rain likely near ' + nm); }
+    } });
+  metars.forEach(m => { const nm = APT[m.icaoId] || m.icaoId, ng = wxNoGo(m); if (ng) nogo.push(nm + ': ' + ng); else if (/TS/.test(m.wxString || '')) nogo.push('thunderstorm at ' + nm); else if (m.fltCat === 'MVFR') caut.push('marginal weather at ' + nm); });
+  (tafs || []).forEach(t => { const nm = APT[t.icaoId] || t.icaoId; (t.fcsts || []).forEach(f => { if (f.timeTo < nowS || f.timeFrom > nowS + RT.hoursNoGo * 3600) return; const ng = wxNoGo(f); if (ng) nogo.push(nm + ' forecast: ' + ng); else if (/TS/.test(f.wxString || '')) nogo.push('thunderstorms forecast at ' + nm); else if (tafCat(f) === 'MVFR') caut.push('marginal weather forecast at ' + nm); }); });
+  let radarNote = '';
+  if (radar && radar.ok) { if (radar.strongNear) nogo.push('strong radar echo (storm) within ' + RT.strongNoGoNm + ' nm of the route'); else if (radar.near) caut.push('rain on radar within ' + RT.anyCautionNm + ' nm of the route'); if (!radar.strongNear && radar.strongWide) caut.push('strong radar echo within ' + RT.strongCautionNm + ' nm of the route'); }
+  else radarNote = 'Radar could not be read, so storms on radar were not checked. Look at the radar layer.';
+  const u = a => a.filter((x, i) => a.indexOf(x) === i);
+  return { level: nogo.length ? 'NOGO' : (caut.length ? 'CAUTION' : 'GO'), nogo: u(nogo), caut: u(caut), radarNote };
+}
+const VSTYLE = { GO: ['GOOD WEATHER - GO', '#00c853', '#04210f', ''], CAUTION: ['CAUTION WEATHER', '#ffd600', '#2b2300', ''], NOGO: ['BAD WEATHER - NO GO', '#ff1744', '#fff', 'redflash'] };
+let lastLevel = null, lastMode = null;
+async function tripGo(refresh, mode) {
+  mode = mode || window._tripMode || 'direct'; window._tripMode = mode;
   const pts = tripPoints(), A = pts[+$('tpFrom').value], B = pts[+$('tpTo').value], out = $('tpOut');
   if (!A || !B) return; if (tripLine) map.removeLayer(tripLine);
-  tripLine = L.polyline([A.ll, B.ll], { color: '#fbbf24', weight: 3, dashArray: '6 6' }).addTo(map); map.fitBounds(tripLine.getBounds().pad(.4));
-  const d = dist(A.ll, B.ll), mid = [(A.ll[0] + B.ll[0]) / 2, (A.ll[1] + B.ll[1]) / 2];
-  let h = '<div style="font-size:13px"><b>' + esc(A.n) + '</b> to <b>' + esc(B.n) + '</b>: ' + d.toFixed(1) + ' nm, bearing ' + String(Math.round(brg(A.ll, B.ll))).padStart(3, '0') + '\u00b0, about ' + Math.round(d / 140 * 60) + ' min at 140 kt (straight line).</div>';
-  out.innerHTML = h + '<div class="mut">Loading forecast</div>';
-  const spots = [['Takeoff', A.ll], ['Midpoint', mid], ['Landing', B.ll]];
-  const fc = await Promise.allSettled(spots.map(s => getJson('https://api.open-meteo.com/v1/forecast?latitude=' + s[1][0].toFixed(3) + '&longitude=' + s[1][1].toFixed(3) + '&hourly=temperature_2m,precipitation_probability,weather_code,visibility,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover&wind_speed_unit=kn&temperature_unit=fahrenheit&forecast_hours=8&timezone=America%2FNew_York', 12000)));
+  const path = mode === 'chain' ? chainPath(A.ll, B.ll) : [A.ll, B.ll];
+  tripLine = L.polyline(path, { color: '#fbbf24', weight: 3, dashArray: '6 6' }).addTo(map); if (refresh !== true) map.fitBounds(tripLine.getBounds().pad(.4));
+  window._trip = true;
+  const d = pathLen(path), mid = pointAt(path, .5), label = mode === 'chain' ? 'Island chain route' : 'Direct route';
+  let h = '<div style="font-size:13px"><b>' + label + ':</b> <b>' + esc(A.n) + '</b> to <b>' + esc(B.n) + '</b>: ' + d.toFixed(1) + ' nm' + (mode === 'chain' ? '' : ', bearing ' + String(Math.round(brg(A.ll, B.ll))).padStart(3, '0') + '\u00b0') + ', about ' + Math.round(d / 140 * 60) + ' min at 140 kt' + (mode === 'chain' ? ' (following the Keys)' : ' (straight line)') + '.</div>';
+  if (refresh !== true) out.innerHTML = h + '<div class="mut">Loading forecast</div>';
+  const spots = mode === 'chain' ? [['Takeoff', A.ll], ['One third of the way', pointAt(path, 1 / 3)], ['Two thirds of the way', pointAt(path, 2 / 3)], ['Landing', B.ll]] : [['Takeoff', A.ll], ['Midpoint', mid], ['Landing', B.ll]];
+  const chk = path.concat(spots.map(x => x[1]));
+  const near = Object.keys(APT_LL).filter(k => Math.min.apply(null, chk.map(c => dist(APT_LL[k], c))) <= 30);
+  const [fc, tafRes, radar] = await Promise.all([
+    Promise.allSettled(spots.map(s => getJson('https://api.open-meteo.com/v1/forecast?latitude=' + s[1][0].toFixed(3) + '&longitude=' + s[1][1].toFixed(3) + '&hourly=temperature_2m,precipitation_probability,weather_code,visibility,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover&wind_speed_unit=kn&temperature_unit=fahrenheit&forecast_hours=8&timezone=America%2FNew_York', 12000))),
+    near.length ? getJson(RELAY + '?taf=' + near.join(','), 12000).catch(() => null) : Promise.resolve([]),
+    radarScanPath(path).catch(() => ({ ok: false }))
+  ]);
+  const tafArr = Array.isArray(tafRes) ? tafRes : [], tafFail = near.length && !Array.isArray(tafRes);
+  const mets = (window._metars || []).filter(m => near.indexOf(m.icaoId) >= 0);
+  const v = verdict(fc.map(r => r.status === 'fulfilled' ? r.value : null), mets, tafArr, radar, spots.map(x => x[0].toLowerCase())), st = VSTYLE[v.level];
+  const big = '<div class="' + st[3] + '" style="background:' + st[1] + ';color:' + st[2] + ';font-weight:900;font-size:26px;text-align:center;padding:14px 8px;border-radius:10px;margin:6px 0;letter-spacing:.5px">' + st[0] + '</div>';
+  const why = (v.nogo.length ? '<div style="font-weight:800;color:#ff6b81">' + v.nogo.map(esc).join('<br>') + '</div>' : '') + (v.caut.length ? '<div style="font-weight:700;color:#ffd600">' + v.caut.map(esc).join('<br>') + '</div>' : '') + (!v.nogo.length && !v.caut.length ? '<div class="mut">No storms, low ceilings or fog found along the route.</div>' : '') + (v.radarNote ? '<div class="mut">' + esc(v.radarNote) + '</div>' : '') + (fc.every(r => r.status !== 'fulfilled') ? '<div class="mut">General forecast unavailable, so this rating uses airport weather and radar only.</div>' : '') + (tafFail ? '<div class="mut">Airport forecasts unavailable.</div>' : '');
+  tripLine.setStyle({ color: v.level === 'GO' ? '#00c853' : v.level === 'CAUTION' ? '#ffd600' : '#ff1744', weight: 5, dashArray: null });
+  const rb = $('routeBar'); rb.style.cssText = 'display:block;text-align:center;font-weight:900;font-size:20px;padding:8px;background:' + st[1] + ';color:' + st[2]; rb.className = st[3]; rb.textContent = label.toUpperCase() + ' ' + A.n + ' TO ' + B.n + ': ' + st[0];
+  if (lastLevel && lastLevel !== v.level && v.level === 'NOGO' && lastMode === mode) { toast('BAD WEATHER - NO GO on route', true, 'yelp'); } else if (lastLevel && lastLevel !== v.level) toast('Route weather now: ' + st[0], v.level !== 'GO');
+  lastLevel = v.level; lastMode = mode;
+  h = big + h + why;
   h += '<div style="margin-top:6px"><b>Forecast along the route</b> <span class="mut">(general model, next hours)</span></div>';
   fc.forEach((r, i) => {
     if (r.status !== 'fulfilled' || !r.value.hourly) { h += '<div class="mut">' + spots[i][0] + ': forecast unavailable.</div>'; return; }
@@ -571,18 +641,12 @@ async function tripGo() {
       h += '<tr><td>' + t + '</td><td>' + esc(WMO[H.weather_code[k]] || 'weather code ' + H.weather_code[k]) + '</td><td>wind ' + compass(H.wind_direction_10m[k]) + ' ' + Math.round(H.wind_speed_10m[k]) + ' kt' + (H.wind_gusts_10m[k] > H.wind_speed_10m[k] + 5 ? ', gusts ' + Math.round(H.wind_gusts_10m[k]) : '') + '</td><td>rain chance ' + (H.precipitation_probability[k] != null ? H.precipitation_probability[k] + '%' : '?') + '</td><td>vis ' + (vis != null ? (vis >= 10 ? '10+' : vis.toFixed(1)) + ' mi' : '?') + '</td><td>' + Math.round(H.temperature_2m[k]) + '\u00b0F</td></tr>'; });
     h += '</table>';
   });
-  out.innerHTML = h + '<div class="mut" style="margin-top:6px">Loading airport forecasts</div>';
-  const near = Object.keys(APT_LL).filter(k => Math.min(dist(APT_LL[k], A.ll), dist(APT_LL[k], B.ll), dist(APT_LL[k], mid)) <= 30);
   let tf = '';
-  if (near.length) {
-    try {
-      const arr = await getJson(RELAY + '?taf=' + near.join(','), 12000);
-      tf = '<div style="margin-top:6px"><b>Airport forecasts near the route</b> <span class="mut">(official, TAF)</span></div>' + (arr || []).map(t => { const nowS = Date.now() / 1000; const p = (t.fcsts || []).filter(f => f.timeTo > nowS).slice(0, 4); return '<div style="margin-top:4px"><b>' + esc(APT[t.icaoId] || t.icaoId) + '</b></div>' + p.map(f => { const c = tafCat(f); const ng = wxNoGo(f); return '<div style="font-size:12px"' + (ng ? ' class="nogoBox"' : '') + '><span class="cat ' + c + '">' + c + '</span> ' + hhmm(f.timeFrom) + ' to ' + hhmm(f.timeTo) + (ng ? ' <b>VFR NOT ALLOWED: ' + esc(ng) + '</b>' : '') + ': ' + esc(plainWx(Object.assign({}, f, { obsTime: null }))) + '</div>'; }).join(''); }).join('') || '<div class="mut">No airport forecasts returned.</div>';
-    } catch (e) { tf = '<div class="mut" style="margin-top:6px">Airport forecasts unavailable right now.</div>'; }
-  } else tf = '<div class="mut" style="margin-top:6px">No monitored airports within 30 nm of this route.</div>';
-  out.innerHTML = h + tf + '<div class="mut" style="margin-top:6px;font-size:11px">Planning aid only. Use official weather briefings for flight decisions.</div>';
+  if (near.length && !tafFail) tf = '<div style="margin-top:6px"><b>Airport forecasts near the route</b> <span class="mut">(official, TAF)</span></div>' + (tafArr.map(t => { const nowS = Date.now() / 1000; const p = (t.fcsts || []).filter(f => f.timeTo > nowS).slice(0, 4); return '<div style="margin-top:4px"><b>' + esc(APT[t.icaoId] || t.icaoId) + '</b></div>' + p.map(f => { const c = tafCat(f); const ng = wxNoGo(f); return '<div style="font-size:12px"' + (ng ? ' class="nogoBox"' : '') + '><span class="cat ' + c + '">' + c + '</span> ' + hhmm(f.timeFrom) + ' to ' + hhmm(f.timeTo) + (ng ? ' <b>VFR NOT ALLOWED: ' + esc(ng) + '</b>' : '') + ': ' + esc(plainWx(Object.assign({}, f, { obsTime: null }))) + '</div>'; }).join(''); }).join('') || '<div class="mut">No airport forecasts returned.</div>');
+  else if (!near.length) tf = '<div class="mut" style="margin-top:6px">No monitored airports within 30 nm of this route.</div>';
+  out.innerHTML = h + tf + '<div class="mut" style="margin-top:6px;font-size:11px">Advisory rating from radar, forecasts and airport weather. Not a flight release. The pilot in command and approved weather sources decide whether to fly.</div>';
 }
-$('tpGo').onclick = tripGo; fillTrip(); setInterval(fillTrip, 30000);
+$('tpGo').onclick = () => tripGo(false, 'direct'); $('tpChain').onclick = () => tripGo(false, 'chain'); setInterval(() => { if (window._trip) tripGo(true, window._tripMode); }, 300000); fillTrip(); setInterval(fillTrip, 30000);
 
 /* ---------- mission times ---------- */
 function ld(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
