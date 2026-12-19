@@ -402,8 +402,12 @@ function toggleLayer(id, layer, loader) {
 }
 const BOX = '-83.2,24.2,-79.6,27.2';
 async function loadCounties() {
-  const u = 'https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/USA_Counties/FeatureServer/0/query?where=STATE_NAME%3D%27Florida%27&geometry=' + BOX + '&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME&outSR=4326&maxAllowableOffset=0.002&f=geojson';
-  const g = await getJson(u, 15000); if (!g.features) throw new Error('no county data');
+  const base = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer';
+  const meta = await getJson(base + '?f=json', 15000);
+  const lay = (meta.layers || []).find(x => /^counties$/i.test(x.name)) || (meta.layers || []).find(x => /count/i.test(x.name));
+  if (!lay) throw new Error('county layer not listed');
+  const u = base + '/' + lay.id + '/query?where=' + encodeURIComponent("STATE='12'") + '&geometry=' + encodeURIComponent(BOX) + '&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME&outSR=4326&maxAllowableOffset=0.002&returnGeometry=true&f=geojson';
+  const g = await getJson(u, 20000); if (!g.features) throw new Error('no county data');
   L.geoJSON(g, { style: { color: '#7f9db8', weight: 1.2, fill: false, dashArray: '2 4' }, onEachFeature: (f, l) => l.bindTooltip((f.properties.NAME || '') + ' County', { sticky: true }) }).addTo(layCounties);
 }
 async function loadAir() {
