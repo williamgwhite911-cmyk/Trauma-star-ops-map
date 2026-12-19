@@ -71,6 +71,7 @@ body.full #fsExit{display:block}
   <button class="tg dispatch-only" id="tgSat">Clouds</button>
   <button class="tg on dispatch-only" id="tgTraffic">Traffic</button>
   <button class="tg" id="tgLight">Light map</button>
+  <button class="btn" id="sndBtn" title="Beep when an aircraft changes status">Sound alerts: off</button>
   <button class="btn" id="fsBtn" title="Show only the map">Full screen map</button>
   <button class="btn" id="homeBtn" title="Return to the Trauma Star area">Home view</button>
   <a class="btn" id="lnkWorld" target="_blank" rel="noopener" style="text-decoration:none" href="https://globe.airplanes.live/">World map</a>
@@ -105,9 +106,11 @@ body.full #fsExit{display:block}
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arAir"> Airspace (Class B, C, D)</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arSua"> Restricted and military areas</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arPad" checked> Hospital names</label>
+     <label class="row" style="margin:3px 0"><input type="checkbox" id="arDepth"> Marine depth map</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arBt"> Bermuda Triangle</label>
      <div class="row"><button class="btn" id="baseN">Set North base</button><button class="btn" id="baseS">Set South base</button><button class="btn" id="baseX">Clear bases</button></div>
      <div id="areaMsg" class="mut" style="margin-top:6px">Tap a Set base button, then tap the map where that base is. Rings and shading draw around each base.</div></div>
+   <div class="card" id="sceneCard" style="display:none"><h2>Scene point</h2><div id="sceneInfo"></div></div>
    <div class="card" id="wx"><h2>Airport weather</h2><div id="metars" class="mut">Loading</div></div>
    <div class="card" id="tfCard"><h2>Aircraft in the area <span class="sp"></span><select id="tfFilter"><option value="all">All</option><option value="heli">Helicopters</option><option value="mil">Military</option><option value="near">Within 25 nm of map center</option></select></h2>
      <div id="tfList" class="mut">Loading</div></div>
@@ -171,8 +174,17 @@ tileDark.addTo(map);
 const padMarkers = PADS.map(p => ({ m: L.circleMarker(p.ll, { radius: 5, color: '#fff', weight: 1, fillColor: '#ef5350', fillOpacity: 1 }).addTo(map), n: p.n }));
 function padLabels(on) { padMarkers.forEach(o => { o.m.unbindTooltip(); o.m.bindTooltip(o.n, on ? { permanent: true, direction: 'right', offset: [6, 0], className: 'padLbl' } : { direction: 'top' }); }); }
 padLabels(true);
+function brg(a, b) { const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0])), x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1])); return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; }
+function sceneInfo() {
+  if (!sceneLL) return; $('sceneCard').style.display = 'block';
+  const rows = [], row = (n, ll, kt) => { const d = dist(ll, sceneLL); rows.push('<tr><td>' + esc(n) + '</td><td>' + d.toFixed(1) + ' nm</td><td>' + String(Math.round(brg(ll, sceneLL))).padStart(3, '0') + '\u00b0</td><td>' + (kt ? Math.round(d / kt * 60) + ' min' : '') + '</td></tr>'); };
+  const bs = getBases(); if (bs.NORTH) row('North base', bs.NORTH, 140); if (bs.SOUTH) row('South base', bs.SOUTH, 140);
+  FLEET.forEach(f => { const p = curPos(AC[f.tail], Date.now()); if (p) row(f.name, p, 140); });
+  let nh = null; PADS.forEach(p => { const d = dist(p.ll, sceneLL); if (!nh || d < nh.d) nh = { d, p }; });
+  $('sceneInfo').innerHTML = '<table style="width:100%;font-size:12px"><tr class="mut"><td>From</td><td>Dist</td><td>Bearing to scene</td><td>At 140 kt</td></tr>' + (rows.join('') || '<tr><td colspan=4 class="mut">Set a base or wait for an aircraft position.</td></tr>') + '</table>' + (nh ? '<div style="margin-top:6px;font-size:12px">Nearest hospital: <b>' + esc(nh.p.n) + '</b>, ' + nh.d.toFixed(1) + ' nm, bearing ' + String(Math.round(brg(sceneLL, nh.p.ll))).padStart(3, '0') + '\u00b0 from scene</div>' : '') + '<div class="mut" style="font-size:11px;margin-top:4px">Straight-line estimates only.</div>';
+}
 let sceneMarker = null, sceneLL = null, placing = null;
-map.on('click', e => { if (placing) { setBase(placing, [e.latlng.lat, e.latlng.lng]); return; } sceneLL = [e.latlng.lat, e.latlng.lng]; if (sceneMarker) sceneMarker.setLatLng(sceneLL); else sceneMarker = L.marker(sceneLL, { title: 'Scene point' }).addTo(map).bindTooltip('Scene point', { permanent: true, direction: 'top' }); render(); });
+map.on('click', e => { if (placing) { setBase(placing, [e.latlng.lat, e.latlng.lng]); return; } sceneLL = [e.latlng.lat, e.latlng.lng]; if (sceneMarker) sceneMarker.setLatLng(sceneLL); else sceneMarker = L.marker(sceneLL, { title: 'Scene point' }).addTo(map).bindTooltip('Scene point', { permanent: true, direction: 'top' }); sceneInfo(); render(); });
 
 function heliSvg(color) {
   return '<svg class="hel" width="44" height="44" viewBox="0 0 64 64"><g><path d="M32 8c3 0 5 3 5 7v12l17 6v4l-17-2v10l6 6v3l-11-3-11 3v-3l6-6V35l-17 2v-4l17-6V15c0-4 2-7 5-7z" fill="' + color + '" stroke="#05111c" stroke-width="1.5"/>' +
@@ -384,10 +396,14 @@ async function loadTraffic() {
   tBusy = false;
 }
 /* ---------- METARs ---------- */
+const layWx = L.layerGroup().addTo(map);
+const CATCOL = { VFR: '#3ecf6a', MVFR: '#4aa3ff', IFR: '#ef5350', LIFR: '#d63aa8', U: '#93a9bb' };
 async function loadMetars() {
   try {
-    const arr = await getJson('https://aviationweather.gov/api/data/metar?ids=' + METAR_IDS.join(',') + '&format=json', 9000);
+    let arr; try { arr = await getJson(RELAY + '?metar=' + METAR_IDS.join(','), 9000); } catch (e) { arr = await getJson('https://aviationweather.gov/api/data/metar?ids=' + METAR_IDS.join(',') + '&format=json', 9000); }
     $('metars').innerHTML = (arr || []).map(m => { const cat = m.fltCat || 'U'; return '<div class="metar"><b>' + esc(m.icaoId) + '</b><span class="cat ' + esc(cat) + '">' + esc(cat) + '</span><span>' + esc(m.rawOb || '') + '</span></div>'; }).join('') || '<span class="mut">No reports</span>';
+    layWx.clearLayers();
+    (arr || []).forEach(m => { if (m.lat == null || m.lon == null) return; const cat = m.fltCat || 'U'; L.circleMarker([m.lat, m.lon], { radius: 9, color: '#fff', weight: 2, fillColor: CATCOL[cat] || CATCOL.U, fillOpacity: .95 }).addTo(layWx).bindTooltip(esc(m.icaoId) + ' ' + cat, { permanent: true, direction: 'bottom', className: 'padLbl' }).bindPopup('<b>' + esc(m.icaoId) + '</b> ' + cat + '<br>' + esc(m.rawOb || '')); });
   } catch (e) { $('metars').innerHTML = '<span class="mut">Weather reports unavailable right now.</span>'; }
 }
 /* ---------- map areas ---------- */
@@ -437,6 +453,11 @@ async function loadSua() {
   L.geoJSON(g, { style: { color: '#ef5350', weight: 1.5, fillOpacity: .08 }, onEachFeature: (f, l) => { const p = f.properties; l.bindTooltip((p.TYPE_CODE || p.TYPE || '') + ' ' + (p.NAME || p.IDENT || ''), { sticky: true }); } }).addTo(laySua);
 }
 $('arPad').onchange = () => padLabels($('arPad').checked);
+const layDepth = L.layerGroup([
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 10, maxZoom: 18, opacity: .9, zIndex: 250, attribution: 'Ocean basemap &copy; Esri, GEBCO, NOAA' }),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 10, maxZoom: 18, zIndex: 260 })
+]);
+toggleLayer('arDepth', layDepth, null);
 const layBt = L.layerGroup();
 L.polygon([[25.76, -80.19], [32.30, -64.78], [18.47, -66.11]], { color: '#f59e0b', weight: 2, dashArray: '8 6', fillColor: '#f59e0b', fillOpacity: .08 }).bindTooltip('Bermuda Triangle (Miami, Bermuda, San Juan)', { sticky: true }).addTo(layBt);
 [['Miami', 25.76, -80.19], ['Bermuda', 32.30, -64.78], ['San Juan', 18.47, -66.11]].forEach(p => L.circleMarker([p[1], p[2]], { radius: 4, color: '#f59e0b', fillOpacity: 1 }).bindTooltip(p[0]).addTo(layBt));
@@ -460,6 +481,18 @@ try { if (localStorage.getItem('opsmapMode') === 'crew' || (matchMedia('(max-wid
 loadWeatherMaps(); startRadarLoop(); loadMetars(); poll(); loadTraffic();
 setInterval(poll, CONFIG.pollMs);
 setInterval(render, 1000);
+const lastK = {}; let soundOn = false;
+function toast(msg, bad) { const t = document.createElement('div'); t.textContent = msg; t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:' + (50 + document.querySelectorAll('.toast').length * 46) + 'px;z-index:1400;padding:10px 16px;border-radius:8px;font-weight:700;color:#fff;background:' + (bad ? '#c62828' : '#1565c0') + ';box-shadow:0 2px 10px #0008'; t.className = 'toast'; document.body.appendChild(t); setTimeout(() => t.remove(), 12000); if (soundOn) { try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(); o.frequency.value = bad ? 520 : 880; o.connect(c.destination); o.start(); setTimeout(() => { o.stop(); c.close(); }, 350); } catch (e) {} } }
+setInterval(() => {
+  const now = Date.now();
+  FLEET.forEach(f => { const st = status(AC[f.tail], now), k = st.k, p = lastK[f.tail]; lastK[f.tail] = k; if (p === undefined || p === k) return;
+    if (k === 'air' && p !== 'air') toast(f.name + ' (' + f.tail + ') airborne', false);
+    else if (k === 'gnd' && p === 'air') toast(f.name + ' (' + f.tail + ') landed', false);
+    else if (k === 'stale' || k === 'lost') { if (p === 'air') toast(f.name + ' (' + f.tail + ') NO POSITION UPDATE while airborne', true); }
+    else if ((p === 'stale' || p === 'lost') && (k === 'air' || k === 'gnd')) toast(f.name + ' (' + f.tail + ') position restored', false);
+  });
+}, 2000);
+$('sndBtn').onclick = () => { soundOn = !soundOn; $('sndBtn').textContent = soundOn ? 'Sound alerts: on' : 'Sound alerts: off'; if (soundOn) toast('Sound alerts on', false); };
 setInterval(loadTraffic, CONFIG.trafficMs);
 setInterval(loadWeatherMaps, 5 * 60000);
 setInterval(loadMetars, 5 * 60000);
