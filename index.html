@@ -16,7 +16,9 @@
 :root{--bg:#0b1722;--panel:#112334;--panel2:#16304a;--ink:#eaf2f8;--mute:#93a9bb;--line:#24425d;--ok:#2fbf71;--warn:#f0b429;--bad:#ef5350;--blue:#4aa3ff}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.35 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
-#app{display:grid;grid-template-rows:auto 1fr;height:100%}
+#app{display:flex;flex-direction:column;height:100%;height:100dvh}
+#app>main{flex:1 1 auto;min-height:0}
+#map{min-height:260px}
 header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
 header h1{font-size:18px;margin:0;letter-spacing:.3px}
 header h1 small{color:var(--mute);font-weight:400;font-size:12px;margin-left:6px}
@@ -61,7 +63,7 @@ table.tf{width:100%;border-collapse:collapse;font-size:12px}table.tf td,table.tf
 @media (prefers-reduced-motion:reduce){.rotor{animation-duration:1.2s}}
 .padLbl{background:rgba(10,20,35,.82);color:#fff;border:1px solid #ef5350;font-size:11px;font-weight:600;padding:1px 5px;box-shadow:none}.padLbl:before{display:none}
 body.full header,body.full aside{display:none}
-body.full #app{grid-template-rows:1fr}
+body.full #app{display:flex}
 body.full main{grid-template-columns:1fr;grid-template-rows:1fr}
 body.full #banner{position:fixed;top:0;left:0;right:0;z-index:1200}
 #fsExit{display:none;position:fixed;top:10px;right:10px;z-index:1300;background:#16324a;color:#fff;border:1px solid #5aa9e6;border-radius:8px;padding:10px 14px;font-size:15px;font-weight:700}
