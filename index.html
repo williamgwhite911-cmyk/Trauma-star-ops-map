@@ -52,6 +52,7 @@ body.crew .dispatch-only,body.crew #tfCard{display:none}
 .tl.mil{color:#ff9d5c}
 table.tf{width:100%;border-collapse:collapse;font-size:12px}table.tf td,table.tf th{padding:3px 4px;text-align:left;border-bottom:1px solid var(--line)}table.tf tr.go{cursor:pointer}table.tf tr.go:hover{background:var(--panel2)}table.tf th{color:var(--mute);font-weight:600}
 @media (prefers-reduced-motion:reduce){.rotor{animation-duration:1.2s}}
+.padLbl{background:rgba(10,20,35,.82);color:#fff;border:1px solid #ef5350;font-size:11px;font-weight:600;padding:1px 5px;box-shadow:none}.padLbl:before{display:none}
 </style>
 </head>
 <body>
@@ -96,6 +97,7 @@ table.tf{width:100%;border-collapse:collapse;font-size:12px}table.tf td,table.tf
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arCounties"> County lines</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arAir"> Airspace (Class B, C, D)</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arSua"> Restricted and military areas</label>
+     <label class="row" style="margin:3px 0"><input type="checkbox" id="arPad" checked> Hospital names</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arBt"> Bermuda Triangle</label>
      <div class="row"><button class="btn" id="baseN">Set North base</button><button class="btn" id="baseS">Set South base</button><button class="btn" id="baseX">Clear bases</button></div>
      <div id="areaMsg" class="mut" style="margin-top:6px">Tap a Set base button, then tap the map where that base is. Rings and shading draw around each base.</div></div>
@@ -159,7 +161,9 @@ const RELAY = 'https://rlsbxdksztwezncpbdgu.supabase.co/functions/v1/adsb-proxy'
 const tileDark = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, maxNativeZoom: 16, attribution: 'Tiles &copy; Esri' });
 const tileLight = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
 tileDark.addTo(map);
-PADS.forEach(p => L.circleMarker(p.ll, { radius: 5, color: '#fff', weight: 1, fillColor: '#ef5350', fillOpacity: 1 }).addTo(map).bindTooltip(p.n, { direction: 'top' }));
+const padMarkers = PADS.map(p => ({ m: L.circleMarker(p.ll, { radius: 5, color: '#fff', weight: 1, fillColor: '#ef5350', fillOpacity: 1 }).addTo(map), n: p.n }));
+function padLabels(on) { padMarkers.forEach(o => { o.m.unbindTooltip(); o.m.bindTooltip(o.n, on ? { permanent: true, direction: 'right', offset: [6, 0], className: 'padLbl' } : { direction: 'top' }); }); }
+padLabels(true);
 let sceneMarker = null, sceneLL = null, placing = null;
 map.on('click', e => { if (placing) { setBase(placing, [e.latlng.lat, e.latlng.lng]); return; } sceneLL = [e.latlng.lat, e.latlng.lng]; if (sceneMarker) sceneMarker.setLatLng(sceneLL); else sceneMarker = L.marker(sceneLL, { title: 'Scene point' }).addTo(map).bindTooltip('Scene point', { permanent: true, direction: 'top' }); render(); });
 
@@ -425,6 +429,7 @@ async function loadSua() {
   const g = await getJson(u, 15000); if (!g.features) throw new Error('no restricted-area data');
   L.geoJSON(g, { style: { color: '#ef5350', weight: 1.5, fillOpacity: .08 }, onEachFeature: (f, l) => { const p = f.properties; l.bindTooltip((p.TYPE_CODE || p.TYPE || '') + ' ' + (p.NAME || p.IDENT || ''), { sticky: true }); } }).addTo(laySua);
 }
+$('arPad').onchange = () => padLabels($('arPad').checked);
 const layBt = L.layerGroup();
 L.polygon([[25.76, -80.19], [32.30, -64.78], [18.47, -66.11]], { color: '#f59e0b', weight: 2, dashArray: '8 6', fillColor: '#f59e0b', fillOpacity: .08 }).bindTooltip('Bermuda Triangle (Miami, Bermuda, San Juan)', { sticky: true }).addTo(layBt);
 [['Miami', 25.76, -80.19], ['Bermuda', 32.30, -64.78], ['San Juan', 18.47, -66.11]].forEach(p => L.circleMarker([p[1], p[2]], { radius: 4, color: '#f59e0b', fillOpacity: 1 }).bindTooltip(p[0]).addTo(layBt));
