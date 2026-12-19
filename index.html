@@ -453,7 +453,7 @@ async function loadMetars() {
     const bar = $('nogoBar'), ids = Object.keys(bad);
     bar.style.display = ids.length ? 'block' : 'none';
     bar.textContent = ids.length ? 'VFR NOT ALLOWED: ' + ids.map(k => (APT[k] || k) + ' (' + bad[k] + ')').join('; ') : '';
-    ids.forEach(k => { if (!prevNoGo[k] && Object.keys(prevNoGo).length + 1 > 0 && window._wxSeen) toast('VFR not allowed at ' + (APT[k] || k) + ': ' + bad[k], true); });
+    ids.forEach(k => { if (!prevNoGo[k] && Object.keys(prevNoGo).length + 1 > 0 && window._wxSeen) toast('VFR not allowed at ' + (APT[k] || k) + ': ' + bad[k], true, 'yelp'); });
     prevNoGo = bad; window._wxSeen = true;
     layWx.clearLayers();
     (arr || []).forEach(m => { if (m.lat == null || m.lon == null) return; const cat = m.fltCat || 'U'; L.circleMarker([m.lat, m.lon], { radius: 9, color: '#fff', weight: 2, fillColor: CATCOL[cat] || CATCOL.U, fillOpacity: .95, className: wxNoGo(m) ? 'nogo' : '' }).addTo(layWx).bindTooltip(esc(APT[m.icaoId] || m.icaoId) + ' ' + cat, { permanent: true, direction: 'bottom', className: 'padLbl' }).bindPopup('<b>' + esc(APT[m.icaoId] || m.icaoId) + '</b> ' + cat + '<br>' + esc(plainWx(m)) + '<br><span class="mut">' + esc(m.rawOb || '') + '</span>'); });
@@ -613,7 +613,14 @@ let actx = null;
 function audio() { try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); return actx; } catch (e) { return null; } }
 ['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, () => audio(), { once: true, passive: true }));
 function tone(freqs, step, vol) { if (!soundOn) return; const c = audio(); if (!c) return; freqs.forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * step; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || .4, t + .03); g.gain.exponentialRampToValueAtTime(0.0001, t + step * .95); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + step); }); }
-function toast(msg, bad) { const t = document.createElement('div'); t.textContent = msg; t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:' + (50 + document.querySelectorAll('.toast').length * 46) + 'px;z-index:1400;padding:10px 16px;border-radius:8px;font-weight:700;color:#fff;background:' + (bad ? '#c62828' : '#1565c0') + ';box-shadow:0 2px 10px #0008'; t.className = 'toast'; document.body.appendChild(t); setTimeout(() => t.remove(), 12000); tone(bad ? [520, 420, 520] : [880], .22, .3); }
+function siren(kind, secs) {
+  if (!soundOn) return; const c = audio(); if (!c) return;
+  const o = c.createOscillator(), g = c.createGain(), t0 = c.currentTime, per = kind === 'yelp' ? .22 : 1.6, lo = 650, hi = 1450;
+  o.type = 'sawtooth'; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(.32, t0 + .05); g.gain.setValueAtTime(.32, t0 + secs - .12); g.gain.exponentialRampToValueAtTime(0.0001, t0 + secs);
+  for (let t = 0; t < secs; t += per / 2) { const up = Math.round(t / (per / 2)) % 2 === 0; o.frequency.setValueAtTime(up ? lo : hi, t0 + t); o.frequency.linearRampToValueAtTime(up ? hi : lo, t0 + t + per / 2); }
+  o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + secs);
+}
+function toast(msg, bad, snd) { const t = document.createElement('div'); t.textContent = msg; t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:' + (50 + document.querySelectorAll('.toast').length * 46) + 'px;z-index:1400;padding:10px 16px;border-radius:8px;font-weight:700;color:#fff;background:' + (bad ? '#c62828' : '#1565c0') + ';box-shadow:0 2px 10px #0008'; t.className = 'toast'; document.body.appendChild(t); setTimeout(() => t.remove(), 12000); if (snd === 'yelp') siren('yelp', 3); else tone(bad ? [520, 420, 520] : [880], .22, .3); }
 let launchTimer = null, launchQ = [];
 function launchAlert(f) {
   launchQ.push(f.name + ' (' + f.tail + ')');
@@ -621,7 +628,7 @@ function launchAlert(f) {
   if (!bar) { bar = document.createElement('div'); bar.id = 'launchBar'; bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:1500;padding:14px;text-align:center;font-size:20px;font-weight:800;color:#fff;background:#d84315;box-shadow:0 3px 14px #000a;animation:lpulse 1s infinite'; document.body.appendChild(bar); const st = document.createElement('style'); st.textContent = '@keyframes lpulse{50%{background:#ff7043}}'; document.head.appendChild(st); }
   bar.innerHTML = 'LAUNCH: ' + esc(launchQ.join(' and ')) + ' airborne &nbsp; <button id="launchAck" style="font-size:16px;font-weight:700;padding:6px 14px;border-radius:8px;border:0">Acknowledge</button>';
   $('launchAck').onclick = () => { clearInterval(launchTimer); launchTimer = null; launchQ = []; bar.remove(); };
-  const chime = () => tone([660, 880, 1100, 880, 1100], .28, .55);
+  const chime = () => siren('wail', 4);
   chime(); clearInterval(launchTimer); let n = 0; launchTimer = setInterval(() => { if (++n > 5) { clearInterval(launchTimer); return; } chime(); }, 8000);
 }
 setInterval(() => {
@@ -635,7 +642,7 @@ setInterval(() => {
   });
 }, 2000);
 $('sndBtn').textContent = soundOn ? 'Sound alerts: on' : 'Sound alerts: off';
-$('sndBtn').onclick = () => { soundOn = !soundOn; try { localStorage.setItem('opsmapSound', soundOn ? '1' : '0'); } catch (e) {} $('sndBtn').textContent = soundOn ? 'Sound alerts: on' : 'Sound alerts: off'; if (soundOn) { audio(); tone([660, 880, 1100, 880, 1100], .28, .55); } };
+$('sndBtn').onclick = () => { soundOn = !soundOn; try { localStorage.setItem('opsmapSound', soundOn ? '1' : '0'); } catch (e) {} $('sndBtn').textContent = soundOn ? 'Sound alerts: on' : 'Sound alerts: off'; if (soundOn) { audio(); siren('wail', 2); } };
 setInterval(loadTraffic, CONFIG.trafficMs);
 setInterval(loadWeatherMaps, 5 * 60000);
 setInterval(loadMetars, 5 * 60000);
