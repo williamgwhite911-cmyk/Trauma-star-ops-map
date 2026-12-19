@@ -64,6 +64,7 @@ table.tf{width:100%;border-collapse:collapse;font-size:12px}table.tf td,table.tf
   <button class="tg dispatch-only" id="tgSat">Clouds</button>
   <button class="tg on dispatch-only" id="tgTraffic">Traffic</button>
   <button class="tg" id="tgLight">Light map</button>
+  <button class="btn" id="homeBtn" title="Return to the Trauma Star area">Home view</button>
   <a class="btn" id="lnkWorld" target="_blank" rel="noopener" style="text-decoration:none" href="https://globe.airplanes.live/">World map</a>
   <a class="btn dispatch-only" id="lnkAdsbx" target="_blank" rel="noopener" style="text-decoration:none" href="https://globe.adsbexchange.com/">ADS-B Exchange</a>
   <button class="btn dispatch-only" id="btnSet">Settings</button>
@@ -450,6 +451,7 @@ setInterval(render, 1000);
 setInterval(loadTraffic, CONFIG.trafficMs);
 setInterval(loadWeatherMaps, 5 * 60000);
 setInterval(loadMetars, 5 * 60000);
+$('homeBtn').onclick = () => { map.setView(CONFIG.center, CONFIG.zoom); worldLinks(); };
 function worldLinks() { const c = map.getCenter(), z = map.getZoom(), q = '?lat=' + c.lat.toFixed(3) + '&lon=' + c.lng.toFixed(3) + '&zoom=' + z; $('lnkWorld').href = 'https://globe.airplanes.live/' + q; $('lnkAdsbx').href = 'https://globe.adsbexchange.com/' + q; }
 map.on('moveend', worldLinks); worldLinks();
 map.on('zoomend', drawTraffic);
