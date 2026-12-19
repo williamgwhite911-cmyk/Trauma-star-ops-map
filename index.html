@@ -95,6 +95,7 @@ table.tf{width:100%;border-collapse:collapse;font-size:12px}table.tf td,table.tf
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arCounties"> County lines</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arAir"> Airspace (Class B, C, D)</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arSua"> Restricted and military areas</label>
+     <label class="row" style="margin:3px 0"><input type="checkbox" id="arBt"> Bermuda Triangle</label>
      <div class="row"><button class="btn" id="baseN">Set North base</button><button class="btn" id="baseS">Set South base</button><button class="btn" id="baseX">Clear bases</button></div>
      <div id="areaMsg" class="mut" style="margin-top:6px">Tap a Set base button, then tap the map where that base is. Rings and shading draw around each base.</div></div>
    <div class="card" id="wx"><h2>Airport weather</h2><div id="metars" class="mut">Loading</div></div>
@@ -423,6 +424,10 @@ async function loadSua() {
   const g = await getJson(u, 15000); if (!g.features) throw new Error('no restricted-area data');
   L.geoJSON(g, { style: { color: '#ef5350', weight: 1.5, fillOpacity: .08 }, onEachFeature: (f, l) => { const p = f.properties; l.bindTooltip((p.TYPE_CODE || p.TYPE || '') + ' ' + (p.NAME || p.IDENT || ''), { sticky: true }); } }).addTo(laySua);
 }
+const layBt = L.layerGroup();
+L.polygon([[25.76, -80.19], [32.30, -64.78], [18.47, -66.11]], { color: '#f59e0b', weight: 2, dashArray: '8 6', fillColor: '#f59e0b', fillOpacity: .08 }).bindTooltip('Bermuda Triangle (Miami, Bermuda, San Juan)', { sticky: true }).addTo(layBt);
+[['Miami', 25.76, -80.19], ['Bermuda', 32.30, -64.78], ['San Juan', 18.47, -66.11]].forEach(p => L.circleMarker([p[1], p[2]], { radius: 4, color: '#f59e0b', fillOpacity: 1 }).bindTooltip(p[0]).addTo(layBt));
+toggleLayer('arBt', layBt, null);
 toggleLayer('arCounties', layCounties, loadCounties); toggleLayer('arAir', layAir, loadAir); toggleLayer('arSua', laySua, loadSua);
 $('arBases').onchange = drawBases; $('arRings').onchange = drawBases;
 function startPlace(w) { placing = w; map.getContainer().style.cursor = 'crosshair'; $('areaMsg').textContent = 'Tap the map where the ' + w + ' base is.'; }
