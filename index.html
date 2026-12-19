@@ -61,9 +61,9 @@ body.full #banner{position:fixed;top:0;left:0;right:0;z-index:1200}
 body.full #fsExit{display:block}
 @keyframes redflash{0%,100%{background:#ff1744;color:#fff}50%{background:#5a0010;color:#ffb3bd}}
 @keyframes redfill{0%,100%{fill:#ff1744;stroke:#fff}50%{fill:#5a0010;stroke:#ff1744}}
-.nogo{animation:redfill .9s infinite}
-.nogoBox{animation:redflash .9s infinite;border-radius:6px;padding:4px 6px}
-#nogoBar{display:none;font-weight:800;text-align:center;padding:8px;font-size:15px;animation:redflash .9s infinite}
+.nogo{stroke:#ff1744 !important;stroke-width:4}
+.nogoBox{border-left:3px solid #ff1744;padding:2px 6px;color:#ff8a9a}
+#nogoBar{display:none !important}
 </style>
 </head>
 <body>
@@ -449,13 +449,12 @@ async function loadMetars() {
   try {
     let arr; try { arr = await getJson(RELAY + '?metar=' + METAR_IDS.join(','), 9000); } catch (e) { arr = await getJson('https://aviationweather.gov/api/data/metar?ids=' + METAR_IDS.join(',') + '&format=json', 9000); }
     const nm = m => APT[m.icaoId] || m.name || m.icaoId;
-    $('metars').innerHTML = (arr || []).map(m => { const cat = m.fltCat || 'U', ng = wxNoGo(m); return '<div class="metar' + (ng ? ' nogoBox' : '') + '" style="display:block;margin:8px 0"><div><b style="min-width:0">' + esc(nm(m)) + '</b> <span class="mut">(' + esc(m.icaoId) + ')</span> <span class="cat ' + esc(cat) + '">' + esc(cat) + '</span> <span class="mut">' + esc(CATWORD[cat] || '') + '</span></div>' + (ng ? '<div style="font-weight:800">VFR NOT ALLOWED: ' + esc(ng) + '</div>' : '') + '<div style="margin-top:2px">' + esc(plainWx(m)) + '</div></div>'; }).join('') || '<span class="mut">No reports</span>';
+    $('metars').innerHTML = (arr || []).map(m => { const cat = m.fltCat || 'U', ng = wxNoGo(m); return '<div class="metar' + (ng ? ' nogoBox' : '') + '" style="display:block;margin:8px 0"><div><b style="min-width:0">' + esc(nm(m)) + '</b> <span class="mut">(' + esc(m.icaoId) + ')</span> <span class="cat ' + esc(cat) + '">' + esc(cat) + '</span> <span class="mut">' + esc(CATWORD[cat] || '') + '</span></div>' + (ng ? '<div style="font-weight:800;color:#ff6b81">Below VFR minimums: ' + esc(ng) + '</div>' : '') + '<div style="margin-top:2px">' + esc(plainWx(m)) + '</div></div>'; }).join('') || '<span class="mut">No reports</span>';
     const bad = {}; (arr || []).forEach(m => { const ng = wxNoGo(m); if (ng) bad[m.icaoId] = ng; });
     const bar = $('nogoBar'), ids = Object.keys(bad);
     bar.style.display = ids.length ? 'block' : 'none';
     bar.textContent = ids.length ? 'VFR NOT ALLOWED: ' + ids.map(k => (APT[k] || k) + ' (' + bad[k] + ')').join('; ') : '';
-    ids.forEach(k => { if (!prevNoGo[k] && Object.keys(prevNoGo).length + 1 > 0 && window._wxSeen) toast('VFR not allowed at ' + (APT[k] || k) + ': ' + bad[k], true, 'yelp'); });
-    prevNoGo = bad; window._wxSeen = true;
+        prevNoGo = bad; window._wxSeen = true;
     layWx.clearLayers(); window._metars = arr || [];
     (arr || []).forEach(m => { if (m.lat == null || m.lon == null) return; const cat = m.fltCat || 'U'; L.circleMarker([m.lat, m.lon], { radius: 9, color: '#fff', weight: 2, fillColor: CATCOL[cat] || CATCOL.U, fillOpacity: .95, className: wxNoGo(m) ? 'nogo' : '' }).addTo(layWx).bindTooltip(esc(APT[m.icaoId] || m.icaoId) + ' ' + cat, { permanent: true, direction: 'bottom', className: 'padLbl' }).bindPopup('<b>' + esc(APT[m.icaoId] || m.icaoId) + '</b> ' + cat + '<br>' + esc(plainWx(m)) + '<br><span class="mut">' + esc(m.rawOb || '') + '</span>'); });
   } catch (e) { $('metars').innerHTML = '<span class="mut">Weather reports unavailable right now.</span>'; }
@@ -617,7 +616,7 @@ async function tripGo(refresh, mode) {
   if (refresh !== true) out.innerHTML = h + '<div class="mut">Loading forecast</div>';
   const spots = mode === 'chain' ? [['Takeoff', A.ll], ['One third of the way', pointAt(path, 1 / 3)], ['Two thirds of the way', pointAt(path, 2 / 3)], ['Landing', B.ll]] : [['Takeoff', A.ll], ['Midpoint', mid], ['Landing', B.ll]];
   const chk = path.concat(spots.map(x => x[1]));
-  const near = Object.keys(APT_LL).filter(k => Math.min.apply(null, chk.map(c => dist(APT_LL[k], c))) <= 30);
+  const near = Object.keys(APT_LL).filter(k => Math.min.apply(null, chk.map(c => dist(APT_LL[k], c))) <= 15);
   const [fc, tafRes, radar] = await Promise.all([
     Promise.allSettled(spots.map(s => getJson('https://api.open-meteo.com/v1/forecast?latitude=' + s[1][0].toFixed(3) + '&longitude=' + s[1][1].toFixed(3) + '&hourly=temperature_2m,precipitation_probability,weather_code,visibility,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover&wind_speed_unit=kn&temperature_unit=fahrenheit&forecast_hours=8&timezone=America%2FNew_York', 12000))),
     near.length ? getJson(RELAY + '?taf=' + near.join(','), 12000).catch(() => null) : Promise.resolve([]),
@@ -642,8 +641,8 @@ async function tripGo(refresh, mode) {
     h += '</table>';
   });
   let tf = '';
-  if (near.length && !tafFail) tf = '<div style="margin-top:6px"><b>Airport forecasts near the route</b> <span class="mut">(official, TAF)</span></div>' + (tafArr.map(t => { const nowS = Date.now() / 1000; const p = (t.fcsts || []).filter(f => f.timeTo > nowS).slice(0, 4); return '<div style="margin-top:4px"><b>' + esc(APT[t.icaoId] || t.icaoId) + '</b></div>' + p.map(f => { const c = tafCat(f); const ng = wxNoGo(f); return '<div style="font-size:12px"' + (ng ? ' class="nogoBox"' : '') + '><span class="cat ' + c + '">' + c + '</span> ' + hhmm(f.timeFrom) + ' to ' + hhmm(f.timeTo) + (ng ? ' <b>VFR NOT ALLOWED: ' + esc(ng) + '</b>' : '') + ': ' + esc(plainWx(Object.assign({}, f, { obsTime: null }))) + '</div>'; }).join(''); }).join('') || '<div class="mut">No airport forecasts returned.</div>');
-  else if (!near.length) tf = '<div class="mut" style="margin-top:6px">No monitored airports within 30 nm of this route.</div>';
+  if (near.length && !tafFail) tf = '<div style="margin-top:6px"><b>Airport forecasts near the route</b> <span class="mut">(official, TAF)</span></div>' + (tafArr.map(t => { const nowS = Date.now() / 1000; const p = (t.fcsts || []).filter(f => f.timeTo > nowS).slice(0, 4); return '<div style="margin-top:4px"><b>' + esc(APT[t.icaoId] || t.icaoId) + '</b></div>' + p.map(f => { const c = tafCat(f); const ng = wxNoGo(f); return '<div style="font-size:12px"' + (ng ? ' class="nogoBox"' : '') + '><span class="cat ' + c + '">' + c + '</span> ' + hhmm(f.timeFrom) + ' to ' + hhmm(f.timeTo) + (ng ? ' <b>Below VFR minimums: ' + esc(ng) + '</b>' : '') + ': ' + esc(plainWx(Object.assign({}, f, { obsTime: null }))) + '</div>'; }).join(''); }).join('') || '<div class="mut">No airport forecasts returned.</div>');
+  else if (!near.length) tf = '<div class="mut" style="margin-top:6px">No monitored airports within 15 nm of this route.</div>';
   out.innerHTML = h + tf + '<div class="mut" style="margin-top:6px;font-size:11px">Advisory rating from radar, forecasts and airport weather. Not a flight release. The pilot in command and approved weather sources decide whether to fly.</div>';
 }
 $('tpGo').onclick = () => tripGo(false, 'direct'); $('tpChain').onclick = () => tripGo(false, 'chain'); setInterval(() => { if (window._trip) tripGo(true, window._tripMode); }, 300000); fillTrip(); setInterval(fillTrip, 30000);
