@@ -86,7 +86,7 @@ body.full #fsExit{display:block}
   <button class="btn" id="sndBtn" title="Tones when an aircraft changes status. Tap anywhere once so the browser allows sound.">Sound alerts: on</button>
   <button class="btn" id="fsBtn" title="Show only the map">Full screen map</button>
   <button class="btn" id="homeBtn" title="Return to the Trauma Star area">Home view</button>
-  <a class="btn" id="lnkWorld" target="_blank" rel="noopener" style="text-decoration:none" href="https://globe.airplanes.live/">World map</a>
+  <span style="position:relative;display:inline-block"><button class="btn" id="lnkWorld">World map &#9662;</button><div id="worldMenu" style="display:none;position:absolute;left:0;top:100%;z-index:2000;background:#112334;border:1px solid #2c4a66;border-radius:8px;padding:6px;min-width:230px;box-shadow:0 4px 16px #000a"></div></span>
   <a class="btn dispatch-only" id="lnkAdsbx" target="_blank" rel="noopener" style="text-decoration:none" href="https://globe.adsbexchange.com/">ADS-B Exchange</a>
   <button class="btn dispatch-only" id="btnSet">Settings</button>
   <button class="btn" id="tgMode">Crew view</button>
@@ -758,7 +758,16 @@ fsExit.onclick = () => setFull(false);
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('full')) setFull(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('full')) setFull(false); });
 $('homeBtn').onclick = () => { map.setView(CONFIG.center, CONFIG.zoom); worldLinks(); };
-function worldLinks() { const c = map.getCenter(), z = map.getZoom(), q = '?lat=' + c.lat.toFixed(3) + '&lon=' + c.lng.toFixed(3) + '&zoom=' + z; $('lnkWorld').href = 'https://globe.airplanes.live/' + q; $('lnkAdsbx').href = 'https://globe.adsbexchange.com/' + q; }
+function worldLinks() {
+  const c = map.getCenter(), z = map.getZoom(), la = c.lat.toFixed(3), lo = c.lng.toFixed(3), q = '?lat=' + la + '&lon=' + lo + '&zoom=' + z;
+  const L2 = [['airplanes.live globe', 'https://globe.airplanes.live/' + q], ['adsb.fi globe', 'https://globe.adsb.fi/' + q], ['adsb.lol globe', 'https://adsb.lol/' + q], ['ADS-B Exchange', 'https://globe.adsbexchange.com/' + q], ['FlightRadar24', 'https://www.flightradar24.com/' + la + ',' + lo + '/' + Math.max(3, Math.min(12, z))], ['FlightAware live map', 'https://www.flightaware.com/live/'], ['Plane Finder', 'https://planefinder.net/'], ['OpenSky Network', 'https://opensky-network.org/network/explorer']];
+  $('worldMenu').innerHTML = '<div class="mut" style="font-size:11px;padding:2px 6px">If one is blocked on your network, try another. They open in a new tab.</div>' + L2.map(x => '<a href="' + x[1] + '" target="_blank" rel="noopener" style="display:block;padding:10px 8px;color:#eaf3fb;text-decoration:none;font-weight:600;border-top:1px solid #1d3a52">' + x[0] + '</a>').join('') + '<div style="padding:8px;border-top:1px solid #1d3a52"><button class="btn" id="worldZoom" style="width:100%">Zoom this map out to see the whole region</button></div>';
+  const zb = $('worldZoom'); if (zb) zb.onclick = () => { map.setView([27, -78], 5); $('worldMenu').style.display = 'none'; };
+  $('lnkAdsbx').href = 'https://globe.adsbexchange.com/' + q;
+}
+function worldLinksOld() { const c = map.getCenter(), z = map.getZoom(), q = '?lat=' + c.lat.toFixed(3) + '&lon=' + c.lng.toFixed(3) + '&zoom=' + z; $('lnkWorld').href = 'https://globe.airplanes.live/' + q; $('lnkAdsbx').href = 'https://globe.adsbexchange.com/' + q; }
+$('lnkWorld').onclick = e => { e.stopPropagation(); const m = $('worldMenu'); m.style.display = m.style.display === 'block' ? 'none' : 'block'; };
+document.addEventListener('click', e => { if (!e.target.closest('#worldMenu')) $('worldMenu').style.display = 'none'; });
 map.on('moveend', worldLinks); worldLinks();
 map.on('zoomend', drawTraffic);
 map.on('moveend', () => { clearTimeout(loadTraffic._t); loadTraffic._t = setTimeout(loadTraffic, 600); });
