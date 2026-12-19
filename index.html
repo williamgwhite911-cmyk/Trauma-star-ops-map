@@ -53,6 +53,12 @@ body.crew .dispatch-only,body.crew #tfCard{display:none}
 table.tf{width:100%;border-collapse:collapse;font-size:12px}table.tf td,table.tf th{padding:3px 4px;text-align:left;border-bottom:1px solid var(--line)}table.tf tr.go{cursor:pointer}table.tf tr.go:hover{background:var(--panel2)}table.tf th{color:var(--mute);font-weight:600}
 @media (prefers-reduced-motion:reduce){.rotor{animation-duration:1.2s}}
 .padLbl{background:rgba(10,20,35,.82);color:#fff;border:1px solid #ef5350;font-size:11px;font-weight:600;padding:1px 5px;box-shadow:none}.padLbl:before{display:none}
+body.full header,body.full aside{display:none}
+body.full #app{grid-template-rows:1fr}
+body.full main{grid-template-columns:1fr;grid-template-rows:1fr}
+body.full #banner{position:fixed;top:0;left:0;right:0;z-index:1200}
+#fsExit{display:none;position:fixed;top:10px;right:10px;z-index:1300;background:#16324a;color:#fff;border:1px solid #5aa9e6;border-radius:8px;padding:10px 14px;font-size:15px;font-weight:700}
+body.full #fsExit{display:block}
 </style>
 </head>
 <body>
@@ -65,6 +71,7 @@ table.tf{width:100%;border-collapse:collapse;font-size:12px}table.tf td,table.tf
   <button class="tg dispatch-only" id="tgSat">Clouds</button>
   <button class="tg on dispatch-only" id="tgTraffic">Traffic</button>
   <button class="tg" id="tgLight">Light map</button>
+  <button class="btn" id="fsBtn" title="Show only the map">Full screen map</button>
   <button class="btn" id="homeBtn" title="Return to the Trauma Star area">Home view</button>
   <a class="btn" id="lnkWorld" target="_blank" rel="noopener" style="text-decoration:none" href="https://globe.airplanes.live/">World map</a>
   <a class="btn dispatch-only" id="lnkAdsbx" target="_blank" rel="noopener" style="text-decoration:none" href="https://globe.adsbexchange.com/">ADS-B Exchange</a>
@@ -456,6 +463,16 @@ setInterval(render, 1000);
 setInterval(loadTraffic, CONFIG.trafficMs);
 setInterval(loadWeatherMaps, 5 * 60000);
 setInterval(loadMetars, 5 * 60000);
+const fsExit = document.createElement('button'); fsExit.id = 'fsExit'; fsExit.textContent = 'Back to regular view'; document.body.appendChild(fsExit);
+function setFull(on) {
+  document.body.classList.toggle('full', on);
+  try { if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
+  setTimeout(() => map.invalidateSize(), 150);
+}
+$('fsBtn').onclick = () => setFull(true);
+fsExit.onclick = () => setFull(false);
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('full')) setFull(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('full')) setFull(false); });
 $('homeBtn').onclick = () => { map.setView(CONFIG.center, CONFIG.zoom); worldLinks(); };
 function worldLinks() { const c = map.getCenter(), z = map.getZoom(), q = '?lat=' + c.lat.toFixed(3) + '&lon=' + c.lng.toFixed(3) + '&zoom=' + z; $('lnkWorld').href = 'https://globe.airplanes.live/' + q; $('lnkAdsbx').href = 'https://globe.adsbexchange.com/' + q; }
 map.on('moveend', worldLinks); worldLinks();
