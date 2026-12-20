@@ -88,6 +88,8 @@ body.full #fsExit{display:block}
   <h1>Trauma Star Ops Map <small>situational awareness</small></h1>
   <span class="sp"></span>
   <span class="src" id="srcs">sources: starting</span>
+  <button class="tg" id="tgTSS" title="TS South: trips start at the LKMC helipad">TSS</button>
+  <button class="tg" id="tgTSN" title="TS North: trips start at the Marathon Sheriff aviation hangar">TSN</button>
   <button class="tg on" id="tgRadar">Radar</button>
   <button class="tg" id="tgSat">Clouds</button>
   <button class="tg on" id="tgTraffic">Traffic</button>
@@ -617,10 +619,18 @@ const APT_LL = { KEYW: [24.556, -81.759], KMTH: [24.726, -81.051], KTMB: [25.648
 function tripPoints() {
   const o = []; Object.keys(APT_LL).forEach(k => o.push({ n: APT[k] + ' (' + k + ')', ll: APT_LL[k] }));
   PADS.forEach(p => o.push({ n: p.n, ll: p.ll })); const b = getBases();
-  if (b.NORTH) o.push({ n: 'North base', ll: b.NORTH }); if (b.SOUTH) o.push({ n: 'South base', ll: b.SOUTH });
+  if (b.NORTH) o.push({ n: BASE_NAME.NORTH, ll: b.NORTH }); if (b.SOUTH) o.push({ n: BASE_NAME.SOUTH, ll: b.SOUTH });
   if (sceneLL) o.push({ n: 'Scene point', ll: sceneLL });
   FLEET.forEach(f => { const p = curPos(AC[f.tail], Date.now()); if (p) o.push({ n: f.name + ' (now)', ll: p }); });
   return o;
+}
+let unit = (function () { try { return localStorage.getItem('opsmapUnit') || ''; } catch (e) { return ''; } })(), fromManual = false;
+function setUnit(u, move) {
+  unit = u; try { localStorage.setItem('opsmapUnit', u); } catch (e) {} fromManual = false;
+  $('tgTSS').classList.toggle('on', u === 'S'); $('tgTSN').classList.toggle('on', u === 'N');
+  fillTrip(); const b = getBases(), ll = u === 'S' ? b.SOUTH : b.NORTH;
+  if (move && ll) map.setView(ll, 11);
+  $('areaMsg').textContent = (u === 'S' ? 'TS South: trips start at the LKMC helipad.' : 'TS North: trips start at the Marathon Sheriff aviation hangar.');
 }
 function fillTrip() {
   const pts = tripPoints(), selName = id => { const e = $(id), o = e.options[e.selectedIndex]; return o ? o.textContent : ''; };
@@ -628,7 +638,8 @@ function fillTrip() {
   const html = pts.map((p, i) => '<option value="' + i + '">' + esc(p.n) + '</option>').join('');
   $('tpFrom').innerHTML = html; $('tpTo').innerHTML = html;
   const idx = (name, alt) => { let i = pts.findIndex(p => p.n === name); if (i < 0) i = pts.findIndex(p => p.n.indexOf(alt) >= 0); return String(Math.max(i, 0)); };
-  $('tpFrom').value = idx(kf, 'Key West'); $('tpTo').value = idx(kt, 'Mount Sinai');
+  const want = unit === 'S' ? BASE_NAME.SOUTH : unit === 'N' ? BASE_NAME.NORTH : null;
+  $('tpFrom').value = want && !fromManual ? idx(want, want) : idx(kf, 'Key West'); $('tpTo').value = idx(kt, 'Mount Sinai');
 }
 let tripLine = null;
 const WMO = { 0: 'clear', 1: 'mostly clear', 2: 'partly cloudy', 3: 'overcast', 45: 'fog', 48: 'fog', 51: 'light drizzle', 53: 'drizzle', 55: 'heavy drizzle', 61: 'light rain', 63: 'rain', 65: 'heavy rain', 80: 'light showers', 81: 'showers', 82: 'heavy showers', 95: 'thunderstorms', 96: 'thunderstorms with hail', 99: 'thunderstorms with hail' };
@@ -726,7 +737,9 @@ async function tripGo(refresh, mode) {
   else if (!near.length) tf = '<div class="mut" style="margin-top:6px">No monitored airports within 15 nm of this route.</div>';
   out.innerHTML = h + tf + '<div class="mut" style="margin-top:6px;font-size:11px">Advisory rating from radar, forecasts and airport weather. Not a flight release. The pilot in command and approved weather sources decide whether to fly.</div>';
 }
-$('tpGo').onclick = () => tripGo(false, 'direct'); $('tpChain').onclick = () => tripGo(false, 'chain'); setInterval(() => { if (window._trip) tripGo(true, window._tripMode); }, 300000); fillTrip(); setInterval(fillTrip, 30000);
+$('tpFrom').onchange = () => { fromManual = true; };
+$('tgTSS').onclick = () => setUnit(unit === 'S' ? '' : 'S', true); $('tgTSN').onclick = () => setUnit(unit === 'N' ? '' : 'N', true);
+$('tpGo').onclick = () => tripGo(false, 'direct'); $('tpChain').onclick = () => tripGo(false, 'chain'); setInterval(() => { if (window._trip) tripGo(true, window._tripMode); }, 300000); fillTrip(); setInterval(fillTrip, 30000); $('tgTSS').classList.toggle('on', unit === 'S'); $('tgTSN').classList.toggle('on', unit === 'N');
 
 /* ---------- mission board: launch, hospital time, landing, cruise altitude, auto-log ---------- */
 function ld(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
