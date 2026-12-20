@@ -35,6 +35,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 #tripBar .arw{font-size:26px;color:#5aa9e6;align-self:center;padding-top:14px}
 #tripBar .btn{min-height:50px;font-size:17px;font-weight:800}
 #tripBar .btn.on{background:#1d6fb8;color:#fff;border:2px solid #9fd0ff;box-shadow:0 0 0 3px #1d6fb877}
+#olFull{display:none;position:fixed;inset:0;z-index:3000;background:var(--bg);overflow:auto;padding:12px}
+#olFull.open{display:block}
+#olFullBody>div:first-child{grid-template-columns:96px 1fr 1fr!important;gap:10px!important;font-size:19px}
+#olFullBody span,#olFullBody .mut{font-size:17px!important}
+#olFullBody #olNote,#olFullBody .olnote{font-size:14px!important;margin-top:12px}
 #tripStats{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px}
 #tripStats .st{background:var(--panel2);border:1px solid #5aa9e6;border-radius:10px;padding:4px 12px;min-width:120px;flex:1 1 120px}
 #tripStats .st b{display:block;font-size:24px;line-height:1.1}#tripStats .st small{font-size:11px;letter-spacing:.06em;color:#9fd0ff;font-weight:700}
@@ -170,6 +175,7 @@ body.full #fsExit{display:block}
   <div class="note">The service has to allow requests from web pages (a setting called CORS). If the test says it cannot reach the feed, that is the usual reason, and a small relay would be needed. Do not share this page after saving a key on a shared computer.</div>
  </div>
 </div>
+<div id="olFull"><div class="row" style="position:sticky;top:0;background:var(--bg);padding:6px 0 10px;z-index:2"><h2 style="margin:0;font-size:22px">3-day weather outlook</h2><span class="sp"></span><button class="btn on" id="olFullClose" style="font-size:20px;font-weight:800;padding:12px 22px;min-height:50px">Close</button></div><div id="olFullTrip" style="font-size:18px;font-weight:800;margin-bottom:8px"></div><div id="olFullBody"></div></div>
 <section id="tripBar"><label>TAKEOFF<select id="tpFrom"></select></label><span class="arw">&#10132;</span><label>LANDING<select id="tpTo"></select></label><button class="btn" id="tpGo">Direct route</button><button class="btn" id="tpChain">Island chain</button><div id="tripStats"></div></section>
 <section id="msnStrip"><div id="msnRibbon" title="Tap to open or close the details"></div><div id="msnPanel"><div class="card" id="msnCard" style="margin:0">
  <h2>Mission board <span class="mut" style="font-weight:400;font-size:12px">launch, time at hospital, landing, cruise altitude</span><span class="sp"></span><button class="btn" id="msnTog">Hide</button></h2>
@@ -182,8 +188,8 @@ body.full #fsExit{display:block}
    <div class="card" id="tripCard" style="margin:0"><h2>Trip weather forecast</h2>
     <div class="row" style="gap:6px;flex-wrap:wrap"><span class="mut">Set Takeoff and Landing in the bar at the top of the screen.</span></div>
     <div id="tpOut" class="mut" style="margin-top:6px;font-size:12px">Pick a takeoff and a landing point. A scene point or a base you set will also appear in the lists.</div></div>
-<div class="card" id="olCard" style="margin:0;flex:1 1 340px"><h2>3-day outlook <span class="mut" style="font-weight:400;font-size:12px">takeoff and landing points</span></h2><div id="olOut" class="mut">Loading</div>
- <div class="mut" style="font-size:12px;margin-top:6px">Model forecast for planning only. Ceilings are only forecast in the TAF (about 24 to 30 hours), so check the TAF and the <a href="https://forecast.weather.gov/product.php?site=KEY&product=AFD&issuedby=KEY" target="_blank" rel="noopener" style="color:#7cc4ff">NWS Key West forecast discussion</a> before each flight.</div></div>
+<div class="card" id="olCard" style="margin:0;flex:1 1 340px"><h2>3-day outlook <span class="mut" style="font-weight:400;font-size:12px">takeoff and landing points</span><span class="sp"></span><button class="btn on" id="olFullBtn" style="font-size:16px;padding:8px 14px">Full 3-day screen</button></h2><div id="olOut" class="mut">Loading</div>
+ <div id="olNote" class="mut" style="font-size:12px;margin-top:6px">Model forecast for planning only. Ceilings are only forecast in the TAF (about 24 to 30 hours), so check the TAF and the <a href="https://forecast.weather.gov/product.php?site=KEY&product=AFD&issuedby=KEY" target="_blank" rel="noopener" style="color:#7cc4ff">NWS Key West forecast discussion</a> before each flight.</div></div>
 </div></section>
  <main>
   <div id="map"></div>
@@ -1023,6 +1029,13 @@ $('msnClear').onclick = () => { if (confirm('Clear the mission log and event log
 $('evCsvBtn').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([evCsv()], { type: 'text/csv' })); a.download = 'trauma-star-events.csv'; document.body.appendChild(a); a.click(); a.remove(); };
 $('msnCopy').onclick = () => { try { navigator.clipboard.writeText(msnCsv().replace(/","/g, '\t').replace(/^"|"$/gm, '')); $('msnCopy').textContent = 'Copied'; setTimeout(() => $('msnCopy').textContent = 'Copy log', 1500); } catch (e) {} };
 $('msnCsv').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([msnCsv()], { type: 'text/csv' })); a.download = 'trauma-star-missions.csv'; document.body.appendChild(a); a.click(); a.remove(); };
+async function openOlFull() {
+  togglePanel(false); $('olFull').classList.add('open'); $('olFullBody').innerHTML = '<div class="mut">Loading</div>';
+  const pts = tripPoints(), A = pts[+$('tpFrom').value], B = pts[+$('tpTo').value]; $('olFullTrip').textContent = A && B ? A.n + '  to  ' + B.n : '';
+  try { await loadOutlook(); } catch (e) {}
+  $('olFullBody').innerHTML = $('olOut').innerHTML + '<div class="olnote mut">' + $('olNote').innerHTML + '</div>';
+}
+$('olFullBtn').onclick = openOlFull; $('olFullClose').onclick = () => $('olFull').classList.remove('open');
 function togglePanel(open) { const p = $('msnPanel'), r = $('msnRibbon'); const o = open == null ? !p.classList.contains('open') : open; if (o) { const rc = r.getBoundingClientRect(); if (document.body.classList.contains('full')) { p.style.top = 'auto'; p.style.bottom = (innerHeight - rc.top + 6) + 'px'; } else { p.style.bottom = 'auto'; p.style.top = (rc.bottom + 4) + 'px'; } } p.classList.toggle('open', o); if (o) loadOutlook(); const db = document.querySelector('#msnRibbon .detbtn'); if (db) db.innerHTML = o ? 'CLOSE &#9652;' : 'DETAILS &#9662;'; }
 $('msnRibbon').onclick = () => togglePanel(); $('msnTog').onclick = () => togglePanel(false); $('msnTog').textContent = 'Close';
 $('msnDrive').onclick = () => { const p = $('drivePane'); p.style.display = p.style.display === 'none' ? '' : 'none'; $('driveUrl').value = driveUrl(); $('driveMsg').textContent = driveUrl() ? 'Drive log is ON. ' + driveQ.length + ' waiting to send.' : 'Drive log is off.'; };
