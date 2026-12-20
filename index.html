@@ -34,6 +34,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 #tripBar select{font-size:20px;font-weight:700;padding:10px 8px;min-height:50px;margin-top:2px;border-radius:10px;border:2px solid #5aa9e6;background:var(--panel2);color:var(--ink);width:100%}
 #tripBar .arw{font-size:26px;color:#5aa9e6;align-self:center;padding-top:14px}
 #tripBar .btn{min-height:50px;font-size:17px;font-weight:800}
+#tripBar .btn.on{background:#1d6fb8;color:#fff;border:2px solid #9fd0ff;box-shadow:0 0 0 3px #1d6fb877}
 #tripStats{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px}
 #tripStats .st{background:var(--panel2);border:1px solid #5aa9e6;border-radius:10px;padding:4px 12px;min-width:120px;flex:1 1 120px}
 #tripStats .st b{display:block;font-size:24px;line-height:1.1}#tripStats .st small{font-size:11px;letter-spacing:.06em;color:#9fd0ff;font-weight:700}
@@ -169,7 +170,7 @@ body.full #fsExit{display:block}
   <div class="note">The service has to allow requests from web pages (a setting called CORS). If the test says it cannot reach the feed, that is the usual reason, and a small relay would be needed. Do not share this page after saving a key on a shared computer.</div>
  </div>
 </div>
-<section id="tripBar"><label>TAKEOFF<select id="tpFrom"></select></label><span class="arw">&#10132;</span><label>LANDING<select id="tpTo"></select></label><button class="btn on" id="tpGo">Direct route</button><button class="btn" id="tpChain">Island chain</button><div id="tripStats"></div></section>
+<section id="tripBar"><label>TAKEOFF<select id="tpFrom"></select></label><span class="arw">&#10132;</span><label>LANDING<select id="tpTo"></select></label><button class="btn" id="tpGo">Direct route</button><button class="btn" id="tpChain">Island chain</button><div id="tripStats"></div></section>
 <section id="msnStrip"><div id="msnRibbon" title="Tap to open or close the details"></div><div id="msnPanel"><div class="card" id="msnCard" style="margin:0">
  <h2>Mission board <span class="mut" style="font-weight:400;font-size:12px">launch, time at hospital, landing, cruise altitude</span><span class="sp"></span><button class="btn" id="msnTog">Hide</button></h2>
  <div id="msnBody"><div id="msnActive"></div><div id="msnLog" style="font-size:12px;margin-top:6px"></div><div style="margin-top:8px"><b>Event log</b> <span class="mut" style="font-size:12px">takeoffs, landings, signal lost, transponder on</span></div><div id="evLog" style="font-size:13px;margin-top:4px;max-height:210px;overflow:auto"></div>
@@ -826,7 +827,7 @@ async function tripGo(refresh, mode) {
   if (!A || !B) return; if (tripLine) map.removeLayer(tripLine);
   const path = mode === 'chain' ? chainPath(A.ll, B.ll) : [A.ll, B.ll];
   tripLine = L.polyline(path, { color: '#fbbf24', weight: 3, dashArray: '6 6' }).addTo(map); if (refresh !== true) map.fitBounds(tripLine.getBounds().pad(.4));
-  window._trip = true; tripStats();
+  window._trip = true; $('tpGo').classList.toggle('on', mode !== 'chain'); $('tpChain').classList.toggle('on', mode === 'chain'); tripStats();
   const d = pathLen(path), mid = pointAt(path, .5), label = mode === 'chain' ? 'Island chain route' : 'Direct route';
   const mins = Math.round(d / 140 * 60), tt = mins >= 60 ? Math.floor(mins / 60) + ' HR ' + String(mins % 60).padStart(2, '0') + ' MIN' : mins + ' MIN';
   let h = '<div style="font-size:32px;font-weight:900;text-align:center;line-height:1.15;margin:6px 0">' + Math.round(d) + ' NM<br>' + tt + '</div><div style="font-size:13px"><b>' + label + ':</b> <b>' + esc(A.n) + '</b> to <b>' + esc(B.n) + '</b>' + (mode === 'chain' ? ', following the Keys' : ', bearing ' + String(Math.round(brg(A.ll, B.ll))).padStart(3, '0') + '\u00b0, straight line') + '. Time is at 140 kt.</div>';
