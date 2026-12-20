@@ -20,6 +20,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 #app>main{flex:1 1 auto;min-height:0}
 #msnStrip{flex:0 0 auto;position:relative;border-bottom:1px solid var(--line);background:var(--bg)}
 #msnRibbon{display:flex;align-items:center;gap:16px;padding:6px 10px;min-height:46px;overflow-x:auto;white-space:nowrap;cursor:pointer;font-size:15px}
+#msnRibbon .detbtn{margin-left:auto;position:sticky;right:0;background:#1d6fb8;color:#fff;border:2px solid #9fd0ff;font-size:19px;font-weight:900;letter-spacing:.06em;padding:9px 20px;min-height:46px;box-shadow:0 0 0 3px #1d6fb855}
 #msnRibbon .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-weight:700}
 #msnPanel{display:none;position:fixed;left:8px;right:8px;top:100px;max-height:64vh;overflow:auto;z-index:1400;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px #000c;padding:8px;gap:10px;flex-wrap:wrap;align-items:flex-start}
 #msnPanel.open{display:flex}
@@ -28,9 +29,21 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 .grid>div:first-child b{font-size:1.4em}
 .basetip{background:#000b;color:#fff;border:0;font-weight:700}
 #msnCard{flex:2 1 460px}#tripCard{flex:1 1 340px}
+#tripBar{flex:0 0 auto;display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:8px 10px;background:#10283b;border-bottom:2px solid #5aa9e6}
+#tripBar label{display:flex;flex-direction:column;font-size:12px;font-weight:800;letter-spacing:.08em;color:#9fd0ff;flex:1 1 220px;min-width:0}
+#tripBar select{font-size:20px;font-weight:700;padding:10px 8px;min-height:50px;margin-top:2px;border-radius:10px;border:2px solid #5aa9e6;background:var(--panel2);color:var(--ink);width:100%}
+#tripBar .arw{font-size:26px;color:#5aa9e6;align-self:center;padding-top:14px}
+#tripBar .btn{min-height:50px;font-size:17px;font-weight:800}
+#tripStats{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px}
+#tripStats .st{background:var(--panel2);border:1px solid #5aa9e6;border-radius:10px;padding:4px 12px;min-width:120px;flex:1 1 120px}
+#tripStats .st b{display:block;font-size:24px;line-height:1.1}#tripStats .st small{font-size:11px;letter-spacing:.06em;color:#9fd0ff;font-weight:700}
+body.full #tripBar{position:fixed;top:8px;left:8px;right:230px;z-index:1260;border:2px solid #5aa9e6;border-radius:14px;background:#10283bf2;padding:6px 10px;flex-wrap:wrap}
+body.full #tripBar label{flex:1 1 160px}body.full #tripBar select{font-size:18px;min-height:44px}body.full #tripStats .st b{font-size:20px}
+body.full #tripBar .btn{display:none}
 body.full #msnStrip{display:block;position:fixed;left:8px;right:8px;bottom:8px;z-index:1250;border:1px solid #5aa9e6;border-radius:14px;background:#0b1620ee;box-shadow:0 6px 24px #000a}
 body.full #msnRibbon{font-size:21px;min-height:62px;gap:14px}
 body.full #msnRibbon .chip{padding:8px 14px;font-size:21px}
+body.full #msnRibbon .detbtn{font-size:24px;padding:12px 26px;min-height:56px}
 #map{min-height:260px}
 header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
 header h1{font-size:18px;margin:0;letter-spacing:.3px}
@@ -78,7 +91,7 @@ table.tf{width:100%;border-collapse:collapse;font-size:12px}table.tf td,table.tf
 body.full header,body.full aside{display:none}
 body.full #app{display:flex}
 body.full main{grid-template-columns:1fr;grid-template-rows:1fr}
-body.full #banner{position:fixed;top:0;left:0;right:0;z-index:1200}
+body.full #banner{position:fixed;top:84px;left:0;right:0;z-index:1200}
 #fsExit{display:none;position:fixed;top:10px;right:10px;z-index:1300;background:#16324a;color:#fff;border:2px solid #5aa9e6;border-radius:12px;padding:16px 24px;font-size:22px;font-weight:800;min-height:56px}
 #namesDlg{display:none;position:fixed;left:8px;right:8px;top:64px;max-width:460px;z-index:1500;box-shadow:0 10px 34px #000b;border-radius:12px}
 #namesDlg.open{display:block}
@@ -156,16 +169,17 @@ body.full #fsExit{display:block}
   <div class="note">The service has to allow requests from web pages (a setting called CORS). If the test says it cannot reach the feed, that is the usual reason, and a small relay would be needed. Do not share this page after saving a key on a shared computer.</div>
  </div>
 </div>
+<section id="tripBar"><label>TAKEOFF<select id="tpFrom"></select></label><span class="arw">&#10132;</span><label>LANDING<select id="tpTo"></select></label><button class="btn on" id="tpGo">Direct route</button><button class="btn" id="tpChain">Island chain</button><div id="tripStats"></div></section>
 <section id="msnStrip"><div id="msnRibbon" title="Tap to open or close the details"></div><div id="msnPanel"><div class="card" id="msnCard" style="margin:0">
  <h2>Mission board <span class="mut" style="font-weight:400;font-size:12px">launch, time at hospital, landing, cruise altitude</span><span class="sp"></span><button class="btn" id="msnTog">Hide</button></h2>
- <div id="msnBody"><div id="msnActive"></div><div id="msnLog" style="font-size:12px;margin-top:6px"></div>
- <div class="row" style="margin-top:6px;flex-wrap:wrap"><button class="btn" id="msnCopy">Copy log</button><button class="btn" id="msnCsv">Download CSV</button><button class="btn" id="msnDrive">Drive log</button><button class="btn" id="msnClear">Clear log</button></div>
+ <div id="msnBody"><div id="msnActive"></div><div id="msnLog" style="font-size:12px;margin-top:6px"></div><div style="margin-top:8px"><b>Event log</b> <span class="mut" style="font-size:12px">takeoffs, landings, signal lost, transponder on</span></div><div id="evLog" style="font-size:13px;margin-top:4px;max-height:210px;overflow:auto"></div>
+ <div class="row" style="margin-top:6px;flex-wrap:wrap"><button class="btn" id="msnCopy">Copy log</button><button class="btn" id="msnCsv">Download CSV</button><button class="btn" id="evCsvBtn">Events CSV</button><button class="btn" id="msnDrive">Drive log</button><button class="btn" id="msnClear">Clear log</button></div>
  <div id="drivePane" style="display:none;margin-top:8px"><div class="mut" style="font-size:12px">Paste your Google Apps Script web app address. Every flight, hospital stop, mission and the cruise altitude (once a minute) is then added to your Google Sheet automatically.</div>
   <input id="driveUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);margin-top:4px">
   <div class="row"><button class="btn on" id="driveSave">Save</button><button class="btn" id="driveTest">Send test row</button><span id="driveMsg" class="mut"></span></div></div>
  </div></div>
    <div class="card" id="tripCard" style="margin:0"><h2>Trip weather forecast</h2>
-    <div class="row" style="gap:6px;flex-wrap:wrap"><label class="mut">Takeoff <select id="tpFrom" style="max-width:190px"></select></label><label class="mut">Landing <select id="tpTo" style="max-width:190px"></select></label><button class="btn" id="tpGo">Direct route</button><button class="btn" id="tpChain">Island chain route</button></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><span class="mut">Set Takeoff and Landing in the bar at the top of the screen.</span></div>
     <div id="tpOut" class="mut" style="margin-top:6px;font-size:12px">Pick a takeoff and a landing point. A scene point or a base you set will also appear in the lists.</div></div>
 <div class="card" id="olCard" style="margin:0;flex:1 1 340px"><h2>3-day outlook <span class="mut" style="font-weight:400;font-size:12px">takeoff and landing points</span></h2><div id="olOut" class="mut">Loading</div>
  <div class="mut" style="font-size:12px;margin-top:6px">Model forecast for planning only. Ceilings are only forecast in the TAF (about 24 to 30 hours), so check the TAF and the <a href="https://forecast.weather.gov/product.php?site=KEY&product=AFD&issuedby=KEY" target="_blank" rel="noopener" style="color:#7cc4ff">NWS Key West forecast discussion</a> before each flight.</div></div>
@@ -211,6 +225,7 @@ const PADS = [
   { n: 'Baptist Hospital Main', ll: [25.688, -80.318] },
   { n: 'Nicklaus Children\u2019s', ll: [25.744, -80.296] },
   { n: 'Kendall Regional', ll: [25.734, -80.386] },
+  { n: 'Ryder Trauma Center (Jackson Memorial)', ll: [25.7915, -80.2125] },
   { n: 'Mount Sinai Miami Beach', ll: [25.810, -80.1405] }
 ];
 const METAR_IDS = ['KEYW', 'KMTH', 'KTMB', 'KHST', 'KMIA'];
@@ -703,6 +718,19 @@ function setUnit(u, move) {
   if (move && ll) map.setView(ll, 11);
   $('areaMsg').textContent = (u === 'S' ? 'TS South: trips start at the LKMC helipad.' : 'TS North: trips start at the Marathon Sheriff aviation hangar.');
 }
+const hmin = m => { m = Math.max(1, Math.round(m)); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' min' : m + ' min'; };
+const driveCache = {}; let tsSeq = 0;
+function tripStats() {
+  const pts = tripPoints(), A = pts[+$('tpFrom').value], B = pts[+$('tpTo').value], box = $('tripStats'); if (!A || !B || !box) return;
+  const chainMode = window._tripMode === 'chain', nm = chainMode ? pathLen(chainPath(A.ll, B.ll)) : dist(A.ll, B.ll), sm = nm * 1.15078, ft = nm / CONFIG.cruiseKt * 60, key = A.ll.join() + '|' + B.ll.join(), me = ++tsSeq, lab = chainMode ? ' &middot; island chain' : ' &middot; direct';
+  const draw = d => { box.innerHTML = '<div class="st"><small>NAUTICAL MILES' + lab + '</small><b>' + nm.toFixed(1) + ' nm</b></div><div class="st"><small>STATUTE MILES</small><b>' + sm.toFixed(1) + ' mi</b></div><div class="st"><small>FLIGHT TIME at ' + CONFIG.cruiseKt + ' kt</small><b>' + hmin(ft) + '</b></div><div class="st"><small>DRIVE TIME' + (d ? (d.est ? ' (estimate)' : ' (road)') : '') + '</small><b>' + (d ? hmin(d.min) : '...') + '</b>' + (d ? '<small>' + d.mi.toFixed(0) + ' road mi</small>' : '') + '</div>'; };
+  if (driveCache[key]) return draw(driveCache[key]);
+  draw(null);
+  const est = { min: nm * 1.15078 * 1.3 / 50 * 60, mi: nm * 1.15078 * 1.3, est: true };
+  getJson('https://router.project-osrm.org/route/v1/driving/' + A.ll[1] + ',' + A.ll[0] + ';' + B.ll[1] + ',' + B.ll[0] + '?overview=false', 8000).then(j => {
+    const r = j && j.routes && j.routes[0]; driveCache[key] = r ? { min: r.duration / 60, mi: r.distance / 1609.34, est: false } : est; if (me === tsSeq) draw(driveCache[key]);
+  }).catch(() => { driveCache[key] = est; if (me === tsSeq) draw(est); });
+}
 function fillTrip() {
   const pts = tripPoints(), selName = id => { const e = $(id), o = e.options[e.selectedIndex]; return o ? o.textContent : ''; };
   const kf = selName('tpFrom'), kt = selName('tpTo');
@@ -711,7 +739,7 @@ function fillTrip() {
   const idx = (name, alt) => { let i = pts.findIndex(p => p.n === name); if (i < 0) i = pts.findIndex(p => p.n.indexOf(alt) >= 0); return String(Math.max(i, 0)); };
   const want = unit === 'S' ? BASE_NAME.SOUTH : unit === 'N' ? BASE_NAME.NORTH : null;
   $('tpFrom').value = want && !fromManual ? idx(want, want) : idx(kf, 'Key West'); $('tpTo').value = idx(kt, 'Mount Sinai');
-  applyNames();
+  applyNames(); tripStats();
 }
 /* ---- names on the map: hospitals (trip / all / off), airports, bases, airspace reasons ---- */
 let nameKey = '';
@@ -767,6 +795,7 @@ const CHAIN = [[24.556, -81.759], [24.585, -81.668], [24.655, -81.54], [24.667, 
 function nearIdx(ll) { let bi = 0, bd = 1e9; CHAIN.forEach((c, i) => { const d = dist(c, ll); if (d < bd) { bd = d; bi = i; } }); return bi; }
 function chainPath(A, B) {
   const ia = nearIdx(A), ib = nearIdx(B), mid = [];
+  if (ia === ib || dist(A, B) < 6) return [A, B];
   if (ia <= ib) for (let i = ia; i <= ib; i++) mid.push(CHAIN[i]); else for (let i = ia; i >= ib; i--) mid.push(CHAIN[i]);
   return [A].concat(mid, [B]);
 }
@@ -797,7 +826,7 @@ async function tripGo(refresh, mode) {
   if (!A || !B) return; if (tripLine) map.removeLayer(tripLine);
   const path = mode === 'chain' ? chainPath(A.ll, B.ll) : [A.ll, B.ll];
   tripLine = L.polyline(path, { color: '#fbbf24', weight: 3, dashArray: '6 6' }).addTo(map); if (refresh !== true) map.fitBounds(tripLine.getBounds().pad(.4));
-  window._trip = true;
+  window._trip = true; tripStats();
   const d = pathLen(path), mid = pointAt(path, .5), label = mode === 'chain' ? 'Island chain route' : 'Direct route';
   const mins = Math.round(d / 140 * 60), tt = mins >= 60 ? Math.floor(mins / 60) + ' HR ' + String(mins % 60).padStart(2, '0') + ' MIN' : mins + ' MIN';
   let h = '<div style="font-size:32px;font-weight:900;text-align:center;line-height:1.15;margin:6px 0">' + Math.round(d) + ' NM<br>' + tt + '</div><div style="font-size:13px"><b>' + label + ':</b> <b>' + esc(A.n) + '</b> to <b>' + esc(B.n) + '</b>' + (mode === 'chain' ? ', following the Keys' : ', bearing ' + String(Math.round(brg(A.ll, B.ll))).padStart(3, '0') + '\u00b0, straight line') + '. Time is at 140 kt.</div>';
@@ -835,9 +864,10 @@ async function tripGo(refresh, mode) {
 }
 $('areaBtn').onclick = () => $('areaDlg').classList.toggle('open'); $('areaClose').onclick = () => $('areaDlg').classList.remove('open');
 ['baseN', 'baseS', 'sceneSet'].forEach(id => $(id).addEventListener('click', () => $('areaDlg').classList.remove('open')));
-$('tpFrom').onchange = () => { fromManual = true; applyNames(); olKey = ''; if ($('msnPanel').classList.contains('open')) loadOutlook(); }; $('tpTo').onchange = () => { applyNames(); olKey = ''; if ($('msnPanel').classList.contains('open')) loadOutlook(); };
+$('tpFrom').onchange = () => { fromManual = true; applyNames(); tripStats(); olKey = ''; if ($('msnPanel').classList.contains('open')) loadOutlook(); }; $('tpTo').onchange = () => { applyNames(); tripStats(); olKey = ''; if ($('msnPanel').classList.contains('open')) loadOutlook(); };
 $('tgTSS').onclick = () => setUnit(unit === 'S' ? '' : 'S', true); $('tgTSN').onclick = () => setUnit(unit === 'N' ? '' : 'N', true);
-$('tpGo').onclick = () => tripGo(false, 'direct'); $('tpChain').onclick = () => tripGo(false, 'chain'); setInterval(() => { if (window._trip) tripGo(true, window._tripMode); }, 300000); fillTrip(); setInterval(fillTrip, 30000); $('tgTSS').classList.toggle('on', unit === 'S'); $('tgTSN').classList.toggle('on', unit === 'N');
+const runTrip = mode => { try { togglePanel(true); } catch (e) {} tripGo(false, mode); setTimeout(() => { try { $('tripCard').scrollIntoView({ block: 'nearest' }); } catch (e) {} }, 50); };
+$('tpGo').onclick = () => runTrip('direct'); $('tpChain').onclick = () => runTrip('chain'); setInterval(() => { if (window._trip) tripGo(true, window._tripMode); }, 300000); fillTrip(); setInterval(fillTrip, 30000); $('tgTSS').classList.toggle('on', unit === 'S'); $('tgTSN').classList.toggle('on', unit === 'N');
 
 /* ---------- mission board: launch, hospital time, landing, cruise altitude, auto-log ---------- */
 function ld(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
@@ -866,6 +896,29 @@ async function driveFlush() {
   driveBusy = false;
 }
 setInterval(driveFlush, 15000);
+/* ----- Event log: every takeoff, landing, signal loss and transponder-on, with place, altitude and speed ----- */
+let evLog = ld('opsmapEvents', []); const evLast = {};
+const EV_COL = { 'TAKEOFF': '#4ade80', 'LANDED': '#9fd0ff', 'SIGNAL LOST': '#ff6b81', 'SIGNAL REGAINED': '#fbbf24', 'TRANSPONDER ON': '#4ade80' };
+function evAdd(f, type, fx, extra) {
+  const w = fx ? whereIs(fx) : { name: '' };
+  const e = Object.assign({ t: Date.now(), tail: f.tail, name: f.name, type, place: w.name, alt: fx && fx.alt != null ? Math.round(fx.alt) : '', gs: fx && fx.gs != null ? Math.round(fx.gs) : '', lat: fx ? +fx.lat.toFixed(4) : '', lon: fx ? +fx.lon.toFixed(4) : '', note: '' }, extra || {});
+  evLog.unshift(e); evLog = evLog.slice(0, 500); sv('opsmapEvents', evLog);
+  driveLog({ type: 'event', time: iso(e.t), tail: f.tail, aircraft: f.name, event: type, place: e.place, alt_ft: e.alt, gs_kt: e.gs, lat: e.lat, lon: e.lon, note: e.note });
+}
+function evTrack(f, k, p) {
+  const fx = AC[f.tail].fix, L = evLast[f.tail] = evLast[f.tail] || { good: null, airStart: 0 }, S = msnState[f.tail] || {};
+  const up = k === 'air' || k === 'gnd', wasUp = p === 'air' || p === 'gnd';
+  if (p === undefined || p === k) { if (up && p === undefined) { L.good = k; if (k === 'air') L.airStart = L.airStart || Date.now(); } return; }
+  if (up && p === 'gnd' && k === 'air') { L.airStart = Date.now(); evAdd(f, 'TAKEOFF', fx, { place: S.leg ? S.leg.from : whereIs(fx).name, note: 'lifted off' }); }
+  else if (up && p === 'air' && k === 'gnd') { evAdd(f, 'LANDED', fx, { note: L.airStart ? 'airborne ' + Math.round((Date.now() - L.airStart) / 60000) + ' min' : '' }); }
+  else if (up && !wasUp) {
+    if (k === 'gnd') { if (L.good === 'air') evAdd(f, 'LANDED', fx, { note: 'landed while the signal was lost' }); else evAdd(f, 'TRANSPONDER ON', fx, { note: p === 'none' ? 'first position received, on the ground' : 'signal back, on the ground' }); }
+    else { if (p === 'none') L.airStart = Date.now(); evAdd(f, p === 'none' ? 'TRANSPONDER ON' : 'SIGNAL REGAINED', fx, { note: 'airborne' }); }
+  }
+  else if (!up && wasUp) { evAdd(f, 'SIGNAL LOST', fx, { note: (p === 'air' ? 'was AIRBORNE, no position updates' : 'was on the ground') + (fx ? ', last heard ' + hm(fx.t) : '') }); }
+  if (up) L.good = k;
+}
+function evCsv() { const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; return [['Time', 'Aircraft', 'Tail', 'Event', 'Place', 'Altitude ft', 'Speed kt', 'Lat', 'Lon', 'Note'].map(q).join(',')].concat(evLog.map(e => [iso(e.t), e.name, e.tail, e.type, e.place, e.alt, e.gs, e.lat, e.lon, e.note].map(q).join(','))).join('\n'); }
 const PICK_MS = 60 * 60000;   // a North aircraft that lands at LKMC and leaves again within 60 minutes is picking up a patient, not ending its mission
 function finalizeMission(f, S, landTime, landAt) {
   const M = S.m; if (!M) return; S.m = null;
@@ -955,7 +1008,8 @@ function drawMissions() {
     else { const st = S.stop; bits.push('<span class="chip" style="border-color:' + f.color + '"><b>' + esc(f.name) + '</b> ' + (st.kind === 'hospital' ? '<span style="color:#ffb14a">AT HOSPITAL ' + dur(now - st.start) + '</span>' : st.kind === 'pickup' ? 'PICKUP ' + dur(now - st.start) : 'ON GROUND ' + dur(now - st.start)) + '</span>'); } });
   const ms = window._metars || [], ng = ms.filter(m => wxNoGo(m)), ct = ms.filter(m => !wxNoGo(m) && cautionOf(m));
   if (ms.length) bits.push(ng.length ? '<span class="chip" style="background:#7a1020;border-color:#ff6b81">NO GO ' + esc(ng.map(m => m.icaoId).join(' ')) + '</span>' : ct.length ? '<span class="chip" style="background:#6b5300;border-color:#fbbf24">CAUTION ' + esc(ct.map(m => m.icaoId).join(' ')) + '</span>' : '<span class="chip" style="border-color:#4ade80;color:#4ade80">Airport weather good</span>');
-  $('msnRibbon').innerHTML = (bits.join('') || '<span class="mut">No aircraft active</span>') + '<span class="chip" style="margin-left:auto">Details &#9662;</span>';
+  $('msnRibbon').innerHTML = (bits.join('') || '<span class="mut">No aircraft active</span>') + '<span class="chip detbtn">' + ($('msnPanel').classList.contains('open') ? 'CLOSE &#9652;' : 'DETAILS &#9662;') + '</span>';
+  $('evLog').innerHTML = evLog.slice(0, 40).map(e => '<div style="border-left:5px solid ' + (EV_COL[e.type] || '#888') + ';padding:2px 8px;margin-bottom:3px;background:var(--panel2);border-radius:6px"><b style="color:' + (EV_COL[e.type] || '#ccc') + '">' + esc(e.type) + '</b> ' + esc(e.name) + ' <span class="mut">' + clk(e.t) + '</span><br>' + esc(e.place || '') + (e.alt !== '' && e.alt != null ? ' &middot; ' + Number(e.alt).toLocaleString() + ' ft' : '') + (e.gs !== '' && e.gs != null ? ' &middot; ' + e.gs + ' kt' : '') + (e.note ? ' <span class="mut">(' + esc(e.note) + ')</span>' : '') + '</div>').join('') || '<div class="mut">No events yet. They are logged while this page is open.</div>';
   const startDay = new Date(); startDay.setHours(0, 0, 0, 0); const today = msnLog.filter(m => m.land >= startDay.getTime());
   $('msnLog').innerHTML = '<div><b>Today:</b> ' + today.length + ' mission' + (today.length === 1 ? '' : 's') + ' completed</div>' + msnLog.slice(0, 8).map(m => '<div style="margin-top:3px"><b>' + esc(m.name) + '</b> launched ' + clk(m.launch) + ' from ' + esc(m.launchFrom || '?') + ((m.stops || []).some(x => x.kind === 'pickup') ? ', picked up at ' + esc(m.stops.filter(x => x.kind === 'pickup').map(x => x.place + ' ' + dur(x.end - x.start)).join('; ')) : '') + (m.hospital ? ', at <b>' + esc(m.hospital) + '</b> ' + dur(m.hospMs) : '') + ', landed ' + hm(m.land) + ' at ' + esc(m.landAt) + ', total <b>' + dur(m.land - m.launch) + '</b>' + (m.cruise ? ', cruise ' + m.cruise.toLocaleString() + ' ft' : '') + (m.approx ? ' <span class="mut">(start approximate)</span>' : '') + '</div>').join('');
 }
@@ -964,10 +1018,11 @@ function msnCsv() {
   const head = ['Aircraft', 'Tail', 'Launched', 'Launched from', 'Hospital', 'Minutes at hospital', 'Landed', 'Landed at', 'Total minutes', 'Cruise alt ft', 'Max alt ft'];
   return [head.map(q).join(',')].concat(msnLog.map(m => [m.name, m.tail, iso(m.launch), m.launchFrom, m.hospital, (m.hospMs / 60000).toFixed(1), iso(m.land), m.landAt, ((m.land - m.launch) / 60000).toFixed(1), m.cruise || '', m.max || ''].map(q).join(','))).join('\n');
 }
-$('msnClear').onclick = () => { if (confirm('Clear the mission log in this browser?')) { msnLog = []; sv('opsmapMsn2log', msnLog); drawMissions(); } };
+$('msnClear').onclick = () => { if (confirm('Clear the mission log and event log in this browser?')) { msnLog = []; evLog = []; sv('opsmapMsn2log', msnLog); sv('opsmapEvents', evLog); drawMissions(); } };
+$('evCsvBtn').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([evCsv()], { type: 'text/csv' })); a.download = 'trauma-star-events.csv'; document.body.appendChild(a); a.click(); a.remove(); };
 $('msnCopy').onclick = () => { try { navigator.clipboard.writeText(msnCsv().replace(/","/g, '\t').replace(/^"|"$/gm, '')); $('msnCopy').textContent = 'Copied'; setTimeout(() => $('msnCopy').textContent = 'Copy log', 1500); } catch (e) {} };
 $('msnCsv').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([msnCsv()], { type: 'text/csv' })); a.download = 'trauma-star-missions.csv'; document.body.appendChild(a); a.click(); a.remove(); };
-function togglePanel(open) { const p = $('msnPanel'), r = $('msnRibbon'); const o = open == null ? !p.classList.contains('open') : open; if (o) { const rc = r.getBoundingClientRect(); if (document.body.classList.contains('full')) { p.style.top = 'auto'; p.style.bottom = (innerHeight - rc.top + 6) + 'px'; } else { p.style.bottom = 'auto'; p.style.top = (rc.bottom + 4) + 'px'; } } p.classList.toggle('open', o); if (o) loadOutlook(); }
+function togglePanel(open) { const p = $('msnPanel'), r = $('msnRibbon'); const o = open == null ? !p.classList.contains('open') : open; if (o) { const rc = r.getBoundingClientRect(); if (document.body.classList.contains('full')) { p.style.top = 'auto'; p.style.bottom = (innerHeight - rc.top + 6) + 'px'; } else { p.style.bottom = 'auto'; p.style.top = (rc.bottom + 4) + 'px'; } } p.classList.toggle('open', o); if (o) loadOutlook(); const db = document.querySelector('#msnRibbon .detbtn'); if (db) db.innerHTML = o ? 'CLOSE &#9652;' : 'DETAILS &#9662;'; }
 $('msnRibbon').onclick = () => togglePanel(); $('msnTog').onclick = () => togglePanel(false); $('msnTog').textContent = 'Close';
 $('msnDrive').onclick = () => { const p = $('drivePane'); p.style.display = p.style.display === 'none' ? '' : 'none'; $('driveUrl').value = driveUrl(); $('driveMsg').textContent = driveUrl() ? 'Drive log is ON. ' + driveQ.length + ' waiting to send.' : 'Drive log is off.'; };
 $('driveSave').onclick = () => { const v = $('driveUrl').value.trim(); if (v && !/^https:\/\/script\.google\.com\//.test(v)) { $('driveMsg').textContent = 'That is not a Google Apps Script address.'; return; } try { v ? localStorage.setItem('opsmapDriveUrl', v) : localStorage.removeItem('opsmapDriveUrl'); } catch (e) {} $('driveMsg').textContent = v ? 'Saved. Drive log is ON.' : 'Removed. Drive log is off.'; driveFlush(); };
@@ -1001,7 +1056,7 @@ function launchAlert(f) {
 }
 setInterval(() => {
   const now = Date.now();
-  FLEET.forEach(f => { const st = status(AC[f.tail], now), k = st.k, p = lastK[f.tail]; lastK[f.tail] = k; missionUpdate(f, k, p); if (p === undefined || p === k) return;
+  FLEET.forEach(f => { const st = status(AC[f.tail], now), k = st.k, p = lastK[f.tail]; lastK[f.tail] = k; missionUpdate(f, k, p); evTrack(f, k, p); if (p === undefined || p === k) return;
     if (k === 'air' && (p === 'gnd' || p === 'none')) launchAlert(f);
     else if (k === 'air' && p !== 'air') toast(f.name + ' (' + f.tail + ') airborne', false);
     else if (k === 'gnd' && p === 'air') toast(f.name + ' (' + f.tail + ') landed', false);
