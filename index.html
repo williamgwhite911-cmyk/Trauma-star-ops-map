@@ -96,6 +96,7 @@ body.full #fsExit{display:block}
   <button class="tg on" id="tgTraffic">Traffic</button>
   <button class="tg" id="tgLight">Light map</button>
   <button class="btn" id="sndBtn" title="Tones when an aircraft changes status. Tap anywhere once so the browser allows sound.">Sound alerts: on</button>
+  <button class="btn" id="nmBtn" title="Hospital names on the map: only the trip's two places, all, or none">Names: Trip</button>
   <button class="btn" id="fsBtn" title="Show only the map">Full screen map</button>
   <button class="btn" id="homeBtn" title="Return to the Trauma Star area">Home view</button>
   <span style="position:relative;display:inline-block"><button class="btn" id="lnkWorld">World map &#9662;</button><div id="worldMenu" style="display:none;position:absolute;left:0;top:100%;z-index:2000;background:#112334;border:1px solid #2c4a66;border-radius:8px;padding:6px;min-width:230px;box-shadow:0 4px 16px #000a"></div></span>
@@ -141,7 +142,6 @@ body.full #fsExit{display:block}
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arCounties"> County lines</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arAir"> Airspace (Class B, C, D)</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arSua"> Restricted and military areas</label>
-     <label class="row" style="margin:3px 0"><input type="checkbox" id="arPad" checked> Hospital names</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arDepth"> Marine depth map</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arBt"> Bermuda Triangle</label>
      <div class="row"><button class="btn" id="sceneSet">Drop scene point</button><button class="btn" id="sceneClr">Clear scene point</button></div>
@@ -586,7 +586,6 @@ async function loadSua() {
   const g = await getJson(u, 15000); if (!g.features) throw new Error('no restricted-area data');
   L.geoJSON(g, { style: { color: '#ef5350', weight: 1.5, fillOpacity: .08 }, onEachFeature: (f, l) => { const p = f.properties; l.bindTooltip((p.TYPE_CODE || p.TYPE || '') + ' ' + (p.NAME || p.IDENT || ''), { sticky: true }); } }).addTo(laySua);
 }
-$('arPad').onchange = () => padLabels($('arPad').checked);
 const layDepth = L.layerGroup([
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 10, maxZoom: 18, opacity: .9, zIndex: 250, attribution: 'Ocean basemap &copy; Esri, GEBCO, NOAA' }),
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 10, maxZoom: 18, zIndex: 260 })
@@ -641,7 +640,21 @@ function fillTrip() {
   const idx = (name, alt) => { let i = pts.findIndex(p => p.n === name); if (i < 0) i = pts.findIndex(p => p.n.indexOf(alt) >= 0); return String(Math.max(i, 0)); };
   const want = unit === 'S' ? BASE_NAME.SOUTH : unit === 'N' ? BASE_NAME.NORTH : null;
   $('tpFrom').value = want && !fromManual ? idx(want, want) : idx(kf, 'Key West'); $('tpTo').value = idx(kt, 'Mount Sinai');
+  applyNames();
 }
+/* hospital names: Trip = only the takeoff and landing places, All, Off */
+let nameMode = (function () { try { return localStorage.getItem('opsmapNames') || 'trip'; } catch (e) { return 'trip'; } })(), nameKey = '';
+function applyNames(force) {
+  const pts = tripPoints(), A = pts[+$('tpFrom').value], B = pts[+$('tpTo').value];
+  const key = nameMode + '|' + (A ? A.n : '') + '|' + (B ? B.n : ''); if (!force && key === nameKey) return; nameKey = key;
+  padMarkers.forEach(o => {
+    const g = o.m.getLatLng(), ll = [g.lat, g.lng];
+    const on = nameMode === 'all' || (nameMode === 'trip' && ((A && dist(A.ll, ll) <= 1.5) || (B && dist(B.ll, ll) <= 1.5)));
+    o.m.unbindTooltip(); o.m.bindTooltip(o.n, on ? { permanent: true, direction: 'right', offset: [6, 0], className: 'padLbl' } : { direction: 'top' });
+  });
+  $('nmBtn').textContent = nameMode === 'all' ? 'Names: All' : nameMode === 'off' ? 'Names: Off' : 'Names: Trip';
+}
+$('nmBtn').onclick = () => { nameMode = nameMode === 'trip' ? 'all' : nameMode === 'all' ? 'off' : 'trip'; try { localStorage.setItem('opsmapNames', nameMode); } catch (e) {} applyNames(true); };
 let tripLine = null;
 const WMO = { 0: 'clear', 1: 'mostly clear', 2: 'partly cloudy', 3: 'overcast', 45: 'fog', 48: 'fog', 51: 'light drizzle', 53: 'drizzle', 55: 'heavy drizzle', 61: 'light rain', 63: 'rain', 65: 'heavy rain', 80: 'light showers', 81: 'showers', 82: 'heavy showers', 95: 'thunderstorms', 96: 'thunderstorms with hail', 99: 'thunderstorms with hail' };
 function tafCat(f) { let ceil = null; (f.clouds || []).forEach(c => { if ((c.cover === 'BKN' || c.cover === 'OVC' || c.cover === 'VV') && c.base != null && (ceil == null || c.base < ceil)) ceil = c.base; }); const v = f.visib == null ? 10 : parseFloat(String(f.visib).replace('+', '')); if (v < 1 || (ceil != null && ceil < 500)) return 'LIFR'; if (v < 3 || (ceil != null && ceil < 1000)) return 'IFR'; if (v <= 5 || (ceil != null && ceil < 3000)) return 'MVFR'; return 'VFR'; }
@@ -738,7 +751,7 @@ async function tripGo(refresh, mode) {
   else if (!near.length) tf = '<div class="mut" style="margin-top:6px">No monitored airports within 15 nm of this route.</div>';
   out.innerHTML = h + tf + '<div class="mut" style="margin-top:6px;font-size:11px">Advisory rating from radar, forecasts and airport weather. Not a flight release. The pilot in command and approved weather sources decide whether to fly.</div>';
 }
-$('tpFrom').onchange = () => { fromManual = true; };
+$('tpFrom').onchange = () => { fromManual = true; applyNames(); }; $('tpTo').onchange = () => applyNames();
 $('tgTSS').onclick = () => setUnit(unit === 'S' ? '' : 'S', true); $('tgTSN').onclick = () => setUnit(unit === 'N' ? '' : 'N', true);
 $('tpGo').onclick = () => tripGo(false, 'direct'); $('tpChain').onclick = () => tripGo(false, 'chain'); setInterval(() => { if (window._trip) tripGo(true, window._tripMode); }, 300000); fillTrip(); setInterval(fillTrip, 30000); $('tgTSS').classList.toggle('on', unit === 'S'); $('tgTSN').classList.toggle('on', unit === 'N');
 
