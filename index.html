@@ -74,6 +74,11 @@ body.full #app{display:flex}
 body.full main{grid-template-columns:1fr;grid-template-rows:1fr}
 body.full #banner{position:fixed;top:0;left:0;right:0;z-index:1200}
 #fsExit{display:none;position:fixed;top:10px;right:10px;z-index:1300;background:#16324a;color:#fff;border:2px solid #5aa9e6;border-radius:12px;padding:16px 24px;font-size:22px;font-weight:800;min-height:56px}
+#areaDlg{display:none;position:fixed;left:8px;right:8px;top:64px;max-width:460px;max-height:78vh;overflow:auto;z-index:1500;box-shadow:0 10px 34px #000b;border-radius:12px}
+#areaDlg.open{display:block}
+#areaDlg label.row{font-size:18px;padding:6px 0}
+#areaDlg input[type=checkbox]{width:22px;height:22px}
+#areaDlg .btn{min-height:44px}
 #fsBtn{font-size:20px;font-weight:800;padding:14px 22px;min-height:52px;background:#16324a;color:#fff;border:2px solid #5aa9e6;border-radius:12px}
 body.full #fsExit{display:block}
 @keyframes redflash{0%,100%{background:#ff1744;color:#fff}50%{background:#5a0010;color:#ffb3bd}}
@@ -96,6 +101,7 @@ body.full #fsExit{display:block}
   <button class="tg on" id="tgTraffic">Traffic</button>
   <button class="tg" id="tgLight">Light map</button>
   <button class="btn" id="sndBtn" title="Tones when an aircraft changes status. Tap anywhere once so the browser allows sound.">Sound alerts: on</button>
+  <button class="btn" id="areaBtn" title="Turn map layers on and off">Map areas</button>
   <button class="btn" id="nmBtn" title="Hospital names on the map: only the trip's two places, all, or none">Names: Trip</button>
   <button class="btn" id="fsBtn" title="Show only the map">Full screen map</button>
   <button class="btn" id="homeBtn" title="Return to the Trauma Star area">Home view</button>
@@ -105,6 +111,19 @@ body.full #fsExit{display:block}
   <button class="btn" id="tgMode">Crew view</button>
  </header>
  <div id="banner"></div><div id="nogoBar"></div><div id="routeBar" style="display:none"></div>
+<div id="areaDlg">
+   <div class="card" id="areaCard" style="margin:0"><h2>Map areas <span class="sp"></span><button class="btn" id="areaClose" style="font-size:16px;padding:8px 14px">Close</button></h2>
+     <label class="row" style="margin:3px 0"><input type="checkbox" id="arBases" checked> Base areas (shaded, 50 nm)</label>
+     <label class="row" style="margin:3px 0"><input type="checkbox" id="arRings" checked> Distance rings (25, 50, 100 nm)</label>
+     <label class="row" style="margin:3px 0"><input type="checkbox" id="arCounties"> County lines</label>
+     <label class="row" style="margin:3px 0"><input type="checkbox" id="arAir"> Airspace (Class B, C, D)</label>
+     <label class="row" style="margin:3px 0"><input type="checkbox" id="arSua"> Restricted and military areas</label>
+     <label class="row" style="margin:3px 0"><input type="checkbox" id="arDepth"> Marine depth map</label>
+     <label class="row" style="margin:3px 0"><input type="checkbox" id="arBt"> Bermuda Triangle</label>
+     <div class="row"><button class="btn" id="sceneSet">Drop scene point</button><button class="btn" id="sceneClr">Clear scene point</button></div>
+     <div class="row"><button class="btn" id="baseN">Set North base</button><button class="btn" id="baseS">Set South base</button><button class="btn" id="baseX">Clear bases</button></div>
+     <div id="areaMsg" class="mut" style="margin-top:6px">Tap a Set base button, then tap the map where that base is. Rings and shading draw around each base.</div></div>
+</div>
 <div id="setBox" style="display:none;position:fixed;inset:0;background:#000a;z-index:2000;align-items:center;justify-content:center;padding:14px">
  <div class="card" style="max-width:520px;width:100%;margin:0;max-height:92vh;overflow:auto">
   <h2>Your own tracking feed <span class="sp"></span><button class="btn" id="setClose">Close</button></h2>
@@ -136,17 +155,7 @@ body.full #fsExit{display:block}
   <div id="map"></div>
   <aside>
    <div id="cards"></div>
-   <div class="card" id="areaCard"><h2>Map areas</h2>
-     <label class="row" style="margin:3px 0"><input type="checkbox" id="arBases" checked> Base areas (shaded, 50 nm)</label>
-     <label class="row" style="margin:3px 0"><input type="checkbox" id="arRings" checked> Distance rings (25, 50, 100 nm)</label>
-     <label class="row" style="margin:3px 0"><input type="checkbox" id="arCounties"> County lines</label>
-     <label class="row" style="margin:3px 0"><input type="checkbox" id="arAir"> Airspace (Class B, C, D)</label>
-     <label class="row" style="margin:3px 0"><input type="checkbox" id="arSua"> Restricted and military areas</label>
-     <label class="row" style="margin:3px 0"><input type="checkbox" id="arDepth"> Marine depth map</label>
-     <label class="row" style="margin:3px 0"><input type="checkbox" id="arBt"> Bermuda Triangle</label>
-     <div class="row"><button class="btn" id="sceneSet">Drop scene point</button><button class="btn" id="sceneClr">Clear scene point</button></div>
-     <div class="row"><button class="btn" id="baseN">Set North base</button><button class="btn" id="baseS">Set South base</button><button class="btn" id="baseX">Clear bases</button></div>
-     <div id="areaMsg" class="mut" style="margin-top:6px">Tap a Set base button, then tap the map where that base is. Rings and shading draw around each base.</div></div>
+
 
 
    <div class="card" id="sceneCard" style="display:none"><h2>Scene point</h2><div id="sceneInfo"></div></div>
@@ -751,6 +760,8 @@ async function tripGo(refresh, mode) {
   else if (!near.length) tf = '<div class="mut" style="margin-top:6px">No monitored airports within 15 nm of this route.</div>';
   out.innerHTML = h + tf + '<div class="mut" style="margin-top:6px;font-size:11px">Advisory rating from radar, forecasts and airport weather. Not a flight release. The pilot in command and approved weather sources decide whether to fly.</div>';
 }
+$('areaBtn').onclick = () => $('areaDlg').classList.toggle('open'); $('areaClose').onclick = () => $('areaDlg').classList.remove('open');
+['baseN', 'baseS', 'sceneSet'].forEach(id => $(id).addEventListener('click', () => $('areaDlg').classList.remove('open')));
 $('tpFrom').onchange = () => { fromManual = true; applyNames(); }; $('tpTo').onchange = () => applyNames();
 $('tgTSS').onclick = () => setUnit(unit === 'S' ? '' : 'S', true); $('tgTSN').onclick = () => setUnit(unit === 'N' ? '' : 'N', true);
 $('tpGo').onclick = () => tripGo(false, 'direct'); $('tpChain').onclick = () => tripGo(false, 'chain'); setInterval(() => { if (window._trip) tripGo(true, window._tripMode); }, 300000); fillTrip(); setInterval(fillTrip, 30000); $('tgTSS').classList.toggle('on', unit === 'S'); $('tgTSN').classList.toggle('on', unit === 'N');
