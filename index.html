@@ -142,7 +142,8 @@ body.full #fsExit{display:block}
  <div id="banner"></div><div id="nogoBar"></div><div id="routeBar" style="display:none"></div>
 <div id="namesDlg" class="dlg"><div class="card" style="margin:0"><h2>Names on the map <span class="sp"></span><button class="btn" id="nmClose" style="font-size:16px;padding:8px 14px">Close</button></h2>
  <div class="row" style="margin:6px 0"><span style="font-size:18px">Hospitals</span><span class="sp"></span><select id="nmHosp" style="font-size:18px;padding:8px"><option value="trip">Trip only (takeoff and landing)</option><option value="all">All hospitals</option><option value="off">None</option></select></div>
- <label class="row" style="margin:6px 0"><input type="checkbox" id="nmApt"> Airports</label>
+ <div class="row" style="margin:6px 0"><span style="font-size:18px">Airports</span><span class="sp"></span><select id="nmApt" style="font-size:18px;padding:8px"><option value="trip">Trip only (takeoff and landing)</option><option value="all">All airports</option><option value="off">None</option></select></div>
+ <div class="row" style="margin:6px 0"><span style="font-size:18px">Scene helispots</span><span class="sp"></span><select id="nmHeli" style="font-size:18px;padding:8px"><option value="trip">Trip only</option><option value="all">All helispots</option><option value="off">None</option></select></div>
  <label class="row" style="margin:6px 0"><input type="checkbox" id="nmBases"> Trauma Star North and South bases</label>
  <label class="row" style="margin:6px 0"><input type="checkbox" id="nmReasons"> Why an area is restricted (TFRs and military areas)</label>
 </div></div>
@@ -156,6 +157,7 @@ body.full #fsExit{display:block}
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arTfr"> Temporary flight restrictions (VIP, security, hazards)</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arDepth"> Marine depth map</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arBt"> Bermuda Triangle</label>
+     <div class="row"><select id="heliSel" style="font-size:16px;padding:8px;max-width:230px"></select><button class="btn" id="heliSet">Move helispot</button></div>
      <div class="row"><button class="btn" id="sceneSet">Drop scene point</button><button class="btn" id="sceneClr">Clear scene point</button></div>
      <div class="row"><button class="btn" id="baseN">Set North base</button><button class="btn" id="baseS">Set South base</button><button class="btn" id="baseX">Clear bases</button></div>
      <div id="areaMsg" class="mut" style="margin-top:6px">Tap a Set base button, then tap the map where that base is. Rings and shading draw around each base.</div></div>
@@ -261,6 +263,15 @@ const tileDark = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/servic
 const tileLight = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
 tileDark.addTo(map);
 const padMarkers = PADS.map(p => ({ m: L.circleMarker(p.ll, { radius: 5, color: '#fff', weight: 1, fillColor: '#ef5350', fillOpacity: 1 }).addTo(map), n: p.n }));
+/* Scene helispots (pickup landing zones). Positions are approximate: use Map details > Move helispot to put each one exactly where it is. */
+const HELI = [
+  { n: "St. Peter Church (Big Pine Key)", ll: [24.6700, -81.3500] },
+  { n: 'Sugarloaf School', ll: [24.6600, -81.5285] },
+  { n: 'Key Largo Ranger Station', ll: [25.0985, -80.4440] }
+];
+(function () { let o = {}; try { o = JSON.parse(localStorage.getItem('opsmapHeli') || '{}') || {}; } catch (e) {} HELI.forEach(h => { if (o[h.n]) h.ll = o[h.n]; }); })();
+function saveHeli() { const o = {}; HELI.forEach(h => o[h.n] = h.ll); try { localStorage.setItem('opsmapHeli', JSON.stringify(o)); } catch (e) {} }
+const heliMarkers = HELI.map(h => ({ h, m: L.circleMarker(h.ll, { radius: 7, color: '#fff', weight: 2, fillColor: '#c58bff', fillOpacity: 1 }) }));
 function padLabels(on) { padMarkers.forEach(o => { o.m.unbindTooltip(); o.m.bindTooltip(o.n, on ? { permanent: true, direction: 'right', offset: [6, 0], className: 'padLbl' } : { direction: 'top' }); }); }
 padLabels(true);
 function brg(a, b) { const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0])), x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1])); return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; }
@@ -275,6 +286,7 @@ function sceneInfo() {
 let sceneMarker = null, sceneLL = null, placing = null;
 map.on('click', e => {
   if (placing === 'SCENE') { placing = null; map.getContainer().style.cursor = ''; sceneLL = [e.latlng.lat, e.latlng.lng]; if (sceneMarker) sceneMarker.setLatLng(sceneLL); else sceneMarker = L.marker(sceneLL, { title: 'Scene point' }).addTo(map).bindTooltip('Scene point', { permanent: true, direction: 'top' }); sceneInfo(); render(); if ($('areaMsg')) $('areaMsg').textContent = ''; return; }
+  if (placing && String(placing).indexOf('HELI:') === 0) { const h = HELI[+String(placing).slice(5)]; placing = null; map.getContainer().style.cursor = ''; if (h) { h.ll = [e.latlng.lat, e.latlng.lng]; saveHeli(); heliMarkers.forEach(o => { if (o.h === h) o.m.setLatLng(h.ll); }); nameKey = ''; applyNames(true); $('areaMsg').textContent = h.n + ' moved.'; } return; }
   if (placing) { setBase(placing, [e.latlng.lat, e.latlng.lng]); return; }
 });
 
@@ -506,7 +518,7 @@ function fleetRoute(f) {
   if (a && p && x) { const d = likelyDest(p, x.trk); t += '<br><b>Likely heading to:</b> ' + (d ? esc(d.n) + ' (' + Math.round(d.d) + ' nm, estimate from heading)' : 'no known landing site ahead'); }
   return t;
 }
-function placeList() { const o = PADS.map(p => ({ n: p.n, ll: p.ll })); Object.keys(APT_LL).forEach(k => o.push({ n: APT[k], ll: APT_LL[k] })); const b = getBases(); if (b.NORTH) o.push({ n: BASE_NAME.NORTH, ll: b.NORTH }); if (b.SOUTH) o.push({ n: BASE_NAME.SOUTH, ll: b.SOUTH }); return o; }
+function placeList() { const o = PADS.map(p => ({ n: p.n, ll: p.ll })); HELI.forEach(h => o.push({ n: h.n, ll: h.ll })); Object.keys(APT_LL).forEach(k => o.push({ n: APT[k], ll: APT_LL[k] })); const b = getBases(); if (b.NORTH) o.push({ n: BASE_NAME.NORTH, ll: b.NORTH }); if (b.SOUTH) o.push({ n: BASE_NAME.SOUTH, ll: b.SOUTH }); return o; }
 function nearestPlace(ll, maxNm) { let best = null; placeList().forEach(p => { const d = dist(p.ll, ll); if (d <= maxNm && (!best || d < best.d)) best = { n: p.n, d }; }); return best; }
 function likelyDest(ll, trk) { if (trk == null) return null; let best = null; placeList().forEach(p => { const d = dist(ll, p.ll); if (d < 2 || d > 200) return; let da = Math.abs(((brg(ll, p.ll) - trk + 540) % 360) - 180); da = 180 - da; if (da > 25) return; if (!best || d < best.d) best = { n: p.n, d }; }); return best; }
 const routeCache = {};
@@ -606,12 +618,16 @@ async function loadMetars() {
     bar.style.display = ids.length ? 'block' : 'none';
     bar.textContent = ids.length ? 'VFR NOT ALLOWED: ' + ids.map(k => (APT[k] || k) + ' (' + bad[k] + ')').join('; ') : '';
         prevNoGo = bad; window._wxSeen = true;
-    layWx.clearLayers(); window._metars = arr || [];
-    (arr || []).forEach(m => { if (m.lat == null || m.lon == null) return; const cat = m.fltCat || 'U'; const mk = L.circleMarker([m.lat, m.lon], { radius: 9, color: '#fff', weight: 2, fillColor: CATCOL[cat] || CATCOL.U, fillOpacity: .95, className: wxNoGo(m) ? 'nogo' : '' }).addTo(layWx); mk._tt = esc(APT[m.icaoId] || m.icaoId) + ' ' + cat; relabel(mk, NM.apt, 'bottom'); mk.bindPopup('<b>' + esc(APT[m.icaoId] || m.icaoId) + '</b> ' + cat + '<br>' + esc(plainWx(m)) + '<br><span class="mut">' + esc(m.rawOb || '') + '</span>'); });
+    layWx.clearLayers(); wxAll = []; window._metars = arr || [];
+    (arr || []).forEach(m => { if (m.lat == null || m.lon == null) return; const cat = m.fltCat || 'U'; const mk = L.circleMarker([m.lat, m.lon], { radius: 9, color: '#fff', weight: 2, fillColor: CATCOL[cat] || CATCOL.U, fillOpacity: .95, className: wxNoGo(m) ? 'nogo' : '' }); wxAll.push(mk); mk._tt = esc(APT[m.icaoId] || m.icaoId) + ' ' + cat; relabel(mk, true, 'bottom'); mk.bindPopup('<b>' + esc(APT[m.icaoId] || m.icaoId) + '</b> ' + cat + '<br>' + esc(plainWx(m)) + '<br><span class="mut">' + esc(m.rawOb || '') + '</span>'); });
+    applyAirports();
   } catch (e) { $('metars').innerHTML = '<span class="mut">Weather reports unavailable right now.</span>'; }
 }
 /* ---------- map areas ---------- */
-let NM = Object.assign({ hosp: 'trip', apt: true, bases: true, reasons: true }, (function () { try { return JSON.parse(localStorage.getItem('opsmapNames2') || '{}'); } catch (e) { return {}; } })());
+let NM = Object.assign({ hosp: 'trip', apt: 'trip', heli: 'trip', bases: true, reasons: true }, (function () { try { return JSON.parse(localStorage.getItem('opsmapNames2') || '{}'); } catch (e) { return {}; } })());
+if (typeof NM.apt === 'boolean') NM.apt = 'trip'; if (!NM.heli) NM.heli = 'trip';
+function tripAB() { const f = $('tpFrom'), t = $('tpTo'); if (!f || !t || !f.options.length || !t.options.length) return [null, null]; const pts = tripPoints(); return [pts[+f.value] || null, pts[+t.value] || null]; }
+function curUnit() { try { return unit || ''; } catch (e) { try { return localStorage.getItem('opsmapUnit') || ''; } catch (e2) { return ''; } } }
 function saveNM() { try { localStorage.setItem('opsmapNames2', JSON.stringify(NM)); } catch (e) {} }
 const layBases = L.layerGroup().addTo(map), layRings = L.layerGroup().addTo(map), layCounties = L.layerGroup(), layAir = L.layerGroup(), laySua = L.layerGroup();
 const areaLoaded = {};
@@ -621,9 +637,11 @@ function getBases() { let o = {}; try { o = JSON.parse(localStorage.getItem('ops
 function setBase(which, ll) { const b = getBases(); b[which] = ll; try { localStorage.setItem('opsmapBases', JSON.stringify(b)); } catch (e) {} placing = null; map.getContainer().style.cursor = ''; $('areaMsg').textContent = which + ' base set.'; drawBases(); }
 function drawBases() {
   layBases.clearLayers(); layRings.clearLayers();
-  const b = getBases(), cols = { NORTH: '#7c9cff', SOUTH: '#ffb14a' };
+  const b = getBases(), cols = { NORTH: '#7c9cff', SOUTH: '#ffb14a' }, u = curUnit(), ab = tripAB();
   Object.keys(b).forEach(k => {
     const ll = b[k], c = cols[k] || '#fff';
+    const isSel = !u || (u === 'S' ? k === 'SOUTH' : k === 'NORTH'), inTrip = ab.some(x => x && dist(x.ll, ll) <= 1.5);
+    if (!isSel && !inTrip) return;
     L.circleMarker(ll, { radius: 7, color: '#fff', weight: 2, fillColor: c, fillOpacity: 1 }).addTo(layBases).bindTooltip(BASE_NAME[k] || (k + ' base'), NM.bases ? { permanent: true, direction: 'top', className: 'basetip' } : { direction: 'top' });
     if ($('arBases').checked) L.circle(ll, { radius: 50 * 1852, color: c, weight: 1, fillColor: c, fillOpacity: .07, interactive: false }).addTo(layBases);
     if ($('arRings').checked) [25, 50, 100].forEach(nm => {
@@ -692,6 +710,8 @@ toggleLayer('arCounties', layCounties, loadCounties); toggleLayer('arAir', layAi
 $('arBases').onchange = drawBases; $('arRings').onchange = drawBases;
 function startPlace(w) { placing = w; map.getContainer().style.cursor = 'crosshair'; $('areaMsg').textContent = 'Tap the map where the ' + w + ' base is.'; }
 $('baseN').onclick = () => startPlace('NORTH'); $('baseS').onclick = () => startPlace('SOUTH');
+$('heliSel').innerHTML = HELI.map((h, i) => '<option value="' + i + '">' + esc(h.n) + '</option>').join('');
+$('heliSet').onclick = () => { placing = 'HELI:' + $('heliSel').value; map.getContainer().style.cursor = 'crosshair'; $('areaMsg').textContent = 'Tap the map where ' + HELI[+$('heliSel').value].n + ' is.'; $('areaDlg').classList.remove('open'); };
 $('sceneSet').onclick = () => { placing = 'SCENE'; map.getContainer().style.cursor = 'crosshair'; $('areaMsg').textContent = 'Tap the map where the scene is.'; };
 $('sceneClr').onclick = () => { if (sceneMarker) { map.removeLayer(sceneMarker); sceneMarker = null; } sceneLL = null; $('sceneCard').style.display = 'none'; placing = null; map.getContainer().style.cursor = ''; $('areaMsg').textContent = ''; render(); };
 $('baseX').onclick = () => { try { localStorage.removeItem('opsmapBases'); } catch (e) {} placing = null; map.getContainer().style.cursor = ''; drawBases(); };
@@ -711,7 +731,7 @@ try { if (localStorage.getItem('opsmapMode') === 'crew' ) $('tgMode').click(); }
 const APT_LL = { KEYW: [24.556, -81.759], KMTH: [24.726, -81.051], KTMB: [25.648, -80.433], KHST: [25.488, -80.384], KMIA: [25.793, -80.290] };
 function tripPoints() {
   const o = []; Object.keys(APT_LL).forEach(k => o.push({ n: APT[k] + ' (' + k + ')', ll: APT_LL[k] }));
-  PADS.forEach(p => o.push({ n: p.n, ll: p.ll })); const b = getBases();
+  PADS.forEach(p => o.push({ n: p.n, ll: p.ll })); HELI.forEach(h => o.push({ n: h.n + ' (scene helispot)', ll: h.ll })); const b = getBases();
   if (b.NORTH) o.push({ n: BASE_NAME.NORTH, ll: b.NORTH }); if (b.SOUTH) o.push({ n: BASE_NAME.SOUTH, ll: b.SOUTH });
   if (sceneLL) o.push({ n: 'Scene point', ll: sceneLL });
   FLEET.forEach(f => { const p = curPos(AC[f.tail], Date.now()); if (p) o.push({ n: f.name + ' (now)', ll: p }); });
@@ -750,28 +770,40 @@ function fillTrip() {
 }
 /* ---- names on the map: hospitals (trip / all / off), airports, bases, airspace reasons ---- */
 let nameKey = '';
+let wxAll = [];
+function applyAirports() {
+  const [A, B] = tripAB(); layWx.clearLayers();
+  wxAll.forEach(mk => { const g = mk.getLatLng(), ll = [g.lat, g.lng]; const on = NM.apt === 'all' || (NM.apt === 'trip' && ((A && dist(A.ll, ll) <= 4) || (B && dist(B.ll, ll) <= 4))); if (on) { layWx.addLayer(mk); relabel(mk, true, 'bottom'); } });
+}
 function applyNames(force) {
-  const pts = tripPoints(), A = pts[+$('tpFrom').value], B = pts[+$('tpTo').value];
-  const key = NM.hosp + '|' + (A ? A.n : '') + '|' + (B ? B.n : ''); if (!force && key === nameKey) return; nameKey = key;
+  const [A, B] = tripAB();
+  const key = [NM.hosp, NM.apt, NM.heli, curUnit(), A ? A.n : '', B ? B.n : ''].join('|'); if (!force && key === nameKey) return; nameKey = key;
+  const inTrip = (ll, r) => (A && dist(A.ll, ll) <= r) || (B && dist(B.ll, ll) <= r);
   padMarkers.forEach(o => {
     const g = o.m.getLatLng(), ll = [g.lat, g.lng];
-    const on = NM.hosp === 'all' || (NM.hosp === 'trip' && ((A && dist(A.ll, ll) <= 1.5) || (B && dist(B.ll, ll) <= 1.5)));
+    const on = NM.hosp === 'all' || (NM.hosp === 'trip' && inTrip(ll, 1.5));
     o.m.unbindTooltip(); o.m.bindTooltip(o.n, on ? { permanent: true, direction: 'right', offset: [6, 0], className: 'padLbl' } : { direction: 'top' });
+    if (on) { if (!map.hasLayer(o.m)) o.m.addTo(map); } else if (map.hasLayer(o.m)) map.removeLayer(o.m);
   });
+  heliMarkers.forEach(o => {
+    const on = NM.heli === 'all' || (NM.heli === 'trip' && inTrip(o.h.ll, 1.0));
+    o.m.unbindTooltip(); o.m.bindTooltip(o.h.n + ' (scene helispot)', on ? { permanent: true, direction: 'right', offset: [6, 0], className: 'padLbl' } : { direction: 'top' });
+    if (on) { if (!map.hasLayer(o.m)) o.m.addTo(map); } else if (map.hasLayer(o.m)) map.removeLayer(o.m);
+  });
+  applyAirports(); drawBases();
 }
 function relabel(l, on, dir) { if (!l._tt) return; l.unbindTooltip(); l.bindTooltip(l._tt, on ? { permanent: true, direction: dir || 'bottom', className: l._cls || 'padLbl' } : { direction: 'top', sticky: true }); }
 function applyOtherNames() {
-  layWx.eachLayer(l => relabel(l, NM.apt, 'bottom'));
-  drawBases();
+  applyAirports(); drawBases();
   [layTfr, laySua].forEach(g => g.eachLayer(gj => (gj.eachLayer ? gj.eachLayer(l => relabel(l, NM.reasons, 'center')) : relabel(gj, NM.reasons, 'center'))));
 }
 function syncNamesUi() {
-  $('nmHosp').value = NM.hosp; $('nmApt').checked = NM.apt; $('nmBases').checked = NM.bases; $('nmReasons').checked = NM.reasons;
+  $('nmHosp').value = NM.hosp; $('nmApt').value = NM.apt; $('nmHeli').value = NM.heli; $('nmBases').checked = NM.bases; $('nmReasons').checked = NM.reasons;
 }
 $('nmBtn').onclick = () => { syncNamesUi(); $('namesDlg').classList.toggle('open'); };
 $('nmClose').onclick = () => $('namesDlg').classList.remove('open');
 $('nmHosp').onchange = () => { NM.hosp = $('nmHosp').value; saveNM(); applyNames(true); };
-['nmApt', 'nmBases', 'nmReasons'].forEach(id => $(id).onchange = () => { NM.apt = $('nmApt').checked; NM.bases = $('nmBases').checked; NM.reasons = $('nmReasons').checked; saveNM(); applyOtherNames(); });
+['nmApt', 'nmHeli', 'nmBases', 'nmReasons'].forEach(id => $(id).onchange = () => { NM.apt = $('nmApt').value; NM.heli = $('nmHeli').value; nameKey = ''; applyNames(true); NM.bases = $('nmBases').checked; NM.reasons = $('nmReasons').checked; saveNM(); applyOtherNames(); });
 let tripLine = null;
 const WMO = { 0: 'clear', 1: 'mostly clear', 2: 'partly cloudy', 3: 'overcast', 45: 'fog', 48: 'fog', 51: 'light drizzle', 53: 'drizzle', 55: 'heavy drizzle', 61: 'light rain', 63: 'rain', 65: 'heavy rain', 80: 'light showers', 81: 'showers', 82: 'heavy showers', 95: 'thunderstorms', 96: 'thunderstorms with hail', 99: 'thunderstorms with hail' };
 function tafCat(f) { let ceil = null; (f.clouds || []).forEach(c => { if ((c.cover === 'BKN' || c.cover === 'OVC' || c.cover === 'VV') && c.base != null && (ceil == null || c.base < ceil)) ceil = c.base; }); const v = f.visib == null ? 10 : parseFloat(String(f.visib).replace('+', '')); if (v < 1 || (ceil != null && ceil < 500)) return 'LIFR'; if (v < 3 || (ceil != null && ceil < 1000)) return 'IFR'; if (v <= 5 || (ceil != null && ceil < 3000)) return 'MVFR'; return 'VFR'; }
@@ -890,6 +922,7 @@ function whereIs(fx) {   // {name, type}: base, hospital or other
   const ll = [fx.lat, fx.lon], b = getBases();
   for (const k of ['NORTH', 'SOUTH']) if (b[k] && dist(b[k], ll) <= 1.5) return { name: BASE_NAME[k], type: 'base' };
   const hp = PADS.find(p => dist(p.ll, ll) <= 1.5); if (hp) return { name: hp.n, type: 'hospital' };
+  const hs = HELI.find(h => dist(h.ll, ll) <= 1.0); if (hs) return { name: hs.n + ' (scene helispot)', type: 'scene' };
   const np = nearestPlace(ll, 15); return { name: np ? 'Near ' + np.n : 'Unknown location', type: 'other' };
 }
 /* ----- Google Drive log: rows go to a Google Apps Script web app that appends them to a Sheet in the user's Drive ----- */
