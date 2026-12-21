@@ -109,7 +109,17 @@ body.full #banner{position:fixed;top:84px;left:0;right:0;z-index:1200}
 #areaDlg input[type=checkbox]{width:22px;height:22px}
 #areaDlg .btn{min-height:44px}
 #fsBtn{font-size:20px;font-weight:800;padding:14px 22px;min-height:52px;background:#16324a;color:#fff;border:2px solid #5aa9e6;border-radius:12px}
-body.full #fsExit{display:block}
+body.full #fsExit{display:block;padding:8px 14px;font-size:16px;min-height:44px}
+body.full:not(.info) #tripBar,body.full:not(.info) #msnStrip,body.full #routeBar{display:none!important}
+#liveEta{flex:1 1 100%;display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap;text-align:left;font:inherit;color:var(--ink);background:#0f3a2a;border:2px solid #4ade80;border-radius:10px;padding:6px 12px;cursor:pointer}
+#liveEta b{font-size:26px;line-height:1.1}#liveEta small{font-size:12px;font-weight:700;color:#b9e6cb}#liveEta.off{background:var(--panel2);border-color:var(--line)}#liveEta.off b{font-size:17px}
+.hlabel .eta2{color:#4ade80}
+#watchCard .w{padding:6px 8px;border-radius:8px;background:var(--panel2);border-left:6px solid #fbbf24;margin:6px 0;cursor:pointer}#watchCard .w.red{border-color:#ff3b57;background:#3a0f18}
+#mapBtns{position:fixed;left:10px;bottom:24px;z-index:1260;display:none;gap:8px}
+body.full #mapBtns{display:flex}body.full.info #mapBtns{bottom:92px}
+#mapBtns .btn{min-height:44px;font-size:16px;font-weight:800;padding:8px 14px;background:#16324ae6;color:#fff;border:2px solid #5aa9e6}
+#msnRibbon .chip{color:var(--ink)}
+.hlabel.old{color:#ffd27a;border-color:#ffb14a}
 @keyframes redflash{0%,100%{background:#ff1744;color:#fff}50%{background:#5a0010;color:#ffb3bd}}
 @keyframes redfill{0%,100%{fill:#ff1744;stroke:#fff}50%{fill:#5a0010;stroke:#ff1744}}
 .nogo{stroke:#ff1744 !important;stroke-width:4}
@@ -127,12 +137,15 @@ body.full #fsExit{display:block}
   <button class="tg" id="tgTSN" title="TS North: trips start at the Marathon Sheriff aviation hangar">TSN</button>
   <button class="btn" id="areaBtn" title="Map details: turn map layers on and off">Map details</button>
   <button class="tg on" id="tgRadar">Radar</button>
+  <button class="tg on" id="tgLtg" title="NOAA lightning density, updated about every 15 minutes. Not individual live strikes.">Lightning</button>
   <button class="tg" id="tgSat">Clouds</button>
   <button class="tg on" id="tgTraffic">Traffic</button>
   <button class="tg" id="tgLight">Light map</button>
   <button class="btn" id="sndBtn" title="Tones when an aircraft changes status. Tap anywhere once so the browser allows sound.">Sound alerts: on</button>
   <button class="btn" id="nmBtn" title="Choose which names show on the map">Names</button>
   <button class="btn" id="fsBtn" title="Show only the map">Full screen map</button>
+  <button class="btn" id="allBtn" title="Zoom the map to fit every Trauma Star aircraft">All aircraft</button>
+  <button class="tg" id="cleanBtn" title="Hide airports, hospitals, helispots, bases, rings and airspace">Clean map</button>
   <button class="btn" id="homeBtn" title="Return to the Trauma Star area">Home view</button>
   <span style="position:relative;display:inline-block"><button class="btn" id="lnkWorld">World map &#9662;</button><div id="worldMenu" style="display:none;position:absolute;left:0;top:100%;z-index:2000;background:#112334;border:1px solid #2c4a66;border-radius:8px;padding:6px;min-width:230px;box-shadow:0 4px 16px #000a"></div></span>
   <a class="btn dispatch-only" id="lnkAdsbx" target="_blank" rel="noopener" style="text-decoration:none" href="https://globe.adsbexchange.com/">ADS-B Exchange</a>
@@ -178,7 +191,7 @@ body.full #fsExit{display:block}
  </div>
 </div>
 <div id="olFull"><div class="row" style="position:sticky;top:0;background:var(--bg);padding:6px 0 10px;z-index:2"><h2 style="margin:0;font-size:22px">3-day weather outlook</h2><span class="sp"></span><button class="btn on" id="olFullClose" style="font-size:20px;font-weight:800;padding:12px 22px;min-height:50px">Close</button></div><div id="olFullTrip" style="font-size:18px;font-weight:800;margin-bottom:8px"></div><div id="olFullBody"></div></div>
-<section id="tripBar"><label>TAKEOFF<select id="tpFrom"></select></label><span class="arw">&#10132;</span><label>LANDING<select id="tpTo"></select></label><button class="btn" id="tpGo">Direct route</button><button class="btn" id="tpChain">Island chain</button><div id="tripStats"></div></section>
+<section id="tripBar"><label>TAKEOFF<select id="tpFrom"></select></label><span class="arw">&#10132;</span><label>LANDING<select id="tpTo"></select></label><button class="btn" id="tpGo">Direct route</button><button class="btn" id="tpChain">Island chain</button><button class="btn" id="tpNext" title="Start the next leg from the place you just landed">Next leg</button><div id="tripStats"></div><button id="liveEta" type="button" title="Tap to choose which helicopter"></button></section>
 <section id="msnStrip"><div id="msnRibbon" title="Tap to open or close the details"></div><div id="msnPanel"><div class="card" id="msnCard" style="margin:0">
  <h2>Mission board <span class="mut" style="font-weight:400;font-size:12px">launch, time at hospital, landing, cruise altitude</span><span class="sp"></span><button class="btn" id="msnTog">Hide</button></h2>
  <div id="msnBody"><div id="msnActive"></div><div id="msnLog" style="font-size:12px;margin-top:6px"></div><div style="margin-top:8px"><b>Event log</b> <span class="mut" style="font-size:12px">takeoffs, landings, signal lost, transponder on</span></div><div id="evLog" style="font-size:13px;margin-top:4px;max-height:210px;overflow:auto"></div>
@@ -200,6 +213,7 @@ body.full #fsExit{display:block}
 
 
 
+   <div class="card" id="watchCard"><h2>Traffic near our helicopters</h2><div id="watchOut" class="mut">No helicopter airborne.</div></div>
    <div class="card" id="sceneCard" style="display:none"><h2>Scene point</h2><div id="sceneInfo"></div></div>
    <div class="card" id="wx"><h2>Airport weather</h2><div id="minsBox"></div><div id="metars" class="mut">Loading</div></div>
    <div class="card" id="tfCard"><h2>Aircraft in the area <span class="sp"></span><select id="tfFilter"><option value="all">All</option><option value="heli">Helicopters</option><option value="mil">Military</option><option value="near">Within 25 nm of map center</option></select></h2>
@@ -216,7 +230,7 @@ body.full #fsExit{display:block}
 /* ---------- settings you can change ---------- */
 const CONFIG = {
   followUrl: '',          // optional: your own flight-following feed (JSON). Leave empty to use public ADS-B only.
-  pollMs: 8000, trafficMs: 10000, cruiseKt: 140, staleSec: 60, lostSec: 300,
+  pollMs: 8000, trafficMs: 15000, cruiseKt: 140, staleSec: 60, lostSec: 300,
   center: [25.2, -80.9], zoom: 8
 };
 const FLEET = [
@@ -301,13 +315,13 @@ const marks = {}, trails = {};
 FLEET.forEach(f => {
   const icon = L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22], html: '<div class="hw" style="width:44px;height:44px;position:relative"><div class="hrot" style="width:44px;height:44px">' + heliSvg(f.color) + '</div><div class="hlabel">' + f.short + '</div></div>' });
   marks[f.tail] = L.marker([0, 0], { icon, zIndexOffset: 1000, opacity: 0 }).addTo(map);
-  marks[f.tail].bindPopup(() => { const x = AC[f.tail].fix; return '<b>' + esc(f.name) + '</b> ' + f.tail + '<br><b>Leonardo AW139 helicopter</b> <span class="mut">[A139]</span><br>Trauma Star, Monroe County Fire Rescue' + (x ? '<br>' + (x.ground || (x.alt != null && x.alt < 50) ? 'On the ground' : (x.alt != null ? Math.round(x.alt).toLocaleString() + ' ft' : 'altitude not reported')) + (x.gs != null ? ', ' + Math.round(x.gs) + ' kt' : '') : '<br>No ADS-B position') + fleetRoute(f); });
+  marks[f.tail].bindPopup(() => { const x = AC[f.tail].fix; return '<b>' + esc(f.name) + '</b> ' + f.tail + '<br><b>Leonardo AW139 helicopter</b> <span class="mut">[A139]</span><br>Trauma Star, Monroe County Fire Rescue' + (x ? '<br>' + (status(AC[f.tail], Date.now()).label + '<br>') + (AC[f.tail].down ? 'On the ground' : (x.alt != null ? Math.round(x.alt).toLocaleString() + ' ft' : 'altitude not reported')) + (x.gs != null ? ', ' + Math.round(x.gs) + ' kt' : '') : '<br>No ADS-B position') + fleetRoute(f); });
   trails[f.tail] = L.polyline([], { color: f.color, weight: 2, opacity: .7 }).addTo(map);
 });
 
 /* ---------- weather layers ---------- */
 let radarFrames = [], radarLayers = [], radarIdx = 0, radarTimer = null, satLayer = null;
-const state = { radar: true, sat: false, traffic: true, light: false, crew: false };
+const state = { ltg: true, radar: true, sat: false, traffic: true, light: false, crew: false };
 async function loadWeatherMaps() {
   try {
     const d = await getJson('https://api.rainviewer.com/public/weather-maps.json', 8000);
@@ -334,7 +348,24 @@ function startRadarLoop() {
 }
 
 /* ---------- aircraft data ---------- */
-const AC = {}; FLEET.forEach(f => AC[f.tail] = { f, fix: null, src: '', trail: [], target: '' });
+const AC = {}; FLEET.forEach(f => AC[f.tail] = { f, fix: null, src: '', trail: [], target: '', down: false, downAlt: null, slow0: 0, alts: [] });
+(function () { let o = {}; try { o = JSON.parse(localStorage.getItem('opsmapFix') || '{}') || {}; } catch (e) {} FLEET.forEach(f => { const v = o[f.tail]; if (v && v.fix && Date.now() - v.fix.t < 72 * 3600000) { AC[f.tail].fix = v.fix; AC[f.tail].down = !!v.down; AC[f.tail].downAlt = v.downAlt; AC[f.tail].src = 'last known'; } }); })();
+function saveFixes() { const o = {}; FLEET.forEach(f => { const a = AC[f.tail]; if (a.fix) o[f.tail] = { fix: a.fix, down: a.down, downAlt: a.downAlt }; }); try { localStorage.setItem('opsmapFix', JSON.stringify(o)); } catch (e) {} }
+/* Landed or flying. The ADS-B altitude is pressure altitude, so a parked aircraft can read well above 0 ft: near a known pad, 20 s of almost no speed also counts as landed. */
+function updateDown(a, p) {
+  const was = a.down, gs = p.gs || 0; let d = p.ground || (p.alt != null && p.alt < 50 && gs < 30);
+  if (!d && p.gs != null && p.gs < 10 && (p.alt == null || p.alt < 400) && whereIs(p).type !== 'other') { a.slow0 = a.slow0 || p.t; if (p.t - a.slow0 >= 20000) d = true; } else if (!d) a.slow0 = 0;
+  if (!d && was && gs <= 30 && !(p.alt != null && a.downAlt != null && p.alt > a.downAlt + 150)) d = true;
+  if (d && (!was || a.downAlt == null || p.ground)) a.downAlt = p.alt; a.down = d; if (!d) a.downAlt = null;
+  if (p.alt != null) { a.alts.push([p.t, p.alt]); a.alts = a.alts.filter(x => p.t - x[0] < 300000); }
+  p.desc = !d && p.alt != null && ((p.vr != null && p.vr < -200) || Math.max(...a.alts.map(x => x[1])) - p.alt >= 300);
+}
+/* Signal gone for 3 minutes after descending low near a known landing site. Never a confirmed landing. */
+function likelyLanded(a, now) {
+  const f = a.fix; if (!f || a.down || !f.desc || now - f.t < 180000 || f.alt == null || f.alt > 1500) return null;
+  let best = null; const b = getBases(), L = PADS.concat(HELI).map(p => [p.n, p.ll, 'x']); ['NORTH', 'SOUTH'].forEach(k => { if (b[k]) L.unshift([BASE_NAME[k], b[k], 'b']); });
+  L.forEach(p => { const d = dist([f.lat, f.lon], p[1]); if (d <= 4 && (!best || d < best.d - .3)) best = { n: p[0], d, ll: p[1] }; }); return best;
+}
 const srcHealth = {};
 function mySettings() { try { return JSON.parse(localStorage.getItem('opsmapFeed') || '{}') || {}; } catch (e) { return {}; } }
 function saveSettings(o) { try { if (o) localStorage.setItem('opsmapFeed', JSON.stringify(o)); else localStorage.removeItem('opsmapFeed'); return true; } catch (e) { return false; } }
@@ -362,7 +393,7 @@ function normAdsb(o, srcName) {
     if (a.lat == null || a.lon == null) { out.push({ tail, none: true, src: srcName }); return; }
     const age = a.seen_pos != null ? +a.seen_pos : (a.seen != null ? +a.seen : 0);
     const alt = a.alt_baro === 'ground' ? 0 : (a.alt_baro != null ? +a.alt_baro : (a.alt_geom != null ? +a.alt_geom : null));
-    out.push({ tail, lat: +a.lat, lon: +a.lon, alt, ground: a.alt_baro === 'ground', gs: a.gs != null ? +a.gs : null, trk: a.track != null ? +a.track : (a.true_heading != null ? +a.true_heading : null), sq: a.squawk || '', t: Date.now() - age * 1000, src: srcName });
+    out.push({ tail, lat: +a.lat, lon: +a.lon, alt, ground: a.alt_baro === 'ground', gs: a.gs != null ? +a.gs : null, trk: a.track != null ? +a.track : (a.true_heading != null ? +a.true_heading : null), sq: a.squawk || '', vr: a.baro_rate != null ? +a.baro_rate : (a.geom_rate != null ? +a.geom_rate : null), t: Date.now() - age * 1000, src: srcName });
   });
   return out;
 }
@@ -378,16 +409,15 @@ function normFollow(o) {
   });
   return out;
 }
-async function poll() {
+let pBusy = false, feedOld = 0;
+async function poll() { if (pBusy) return; pBusy = true; try { await pollOnce(); } finally { pBusy = false; } }
+async function pollOnce() {
   const regs = FLEET.map(f => f.tail).join(',');
   const jobs = [];
   const my = mySettings();
   if (my.url) jobs.push(['Your feed', getJson(my.url.replace('{tails}', regs), 9000, my.key && my.hdr ? { [my.hdr]: my.key } : null).then(o => (o && o.ac) ? normAdsb(o, 'Your feed') : normFollow(o))]);
   else if (CONFIG.followUrl) jobs.push(['Your feed', getJson(CONFIG.followUrl).then(normFollow)]);
-  jobs.push(['relay', getJson(RELAY + '?tails=' + regs).then(o => normAdsb(o, 'relay'))]);
-  jobs.push(['adsb.lol', getJson('https://api.adsb.lol/v2/reg/' + regs).then(o => normAdsb(o, 'adsb.lol'))]);
-  jobs.push(['airplanes.live', getJson('https://api.airplanes.live/v2/reg/' + regs).then(o => normAdsb(o, 'airplanes.live'))]);
-  jobs.push(['adsb.one', getJson('https://api.adsb.one/v2/reg/' + regs).then(o => normAdsb(o, 'adsb.one'))]);
+  jobs.push(['Tracking feed', getJson(RELAY + '?tails=' + regs, 14000).then(o => { if (o.feed && o.feed.age > 60) feedOld = Math.round(o.feed.age); else feedOld = 0; return normAdsb(o, 'public ADS-B'); }).catch(e => getJson('https://api.adsb.lol/v2/reg/' + regs, 6000).then(o => normAdsb(o, 'adsb.lol'), () => { throw e; }))]);
   const res = await Promise.allSettled(jobs.map(j => j[1]));
   const best = {};
   res.forEach((r, i) => {
@@ -401,19 +431,25 @@ async function poll() {
       if (!cur || cur.none || p.t > cur.t + (pri ? 1e9 : 0) || (cur.src === 'Your feed' && p.t > cur.t + 30000)) best[p.tail] = p;
     });
   });
+  applyFixes(best);
+  drawSources(); render();
+}
+function applyFixes(best) {
+  let ch = false;
   Object.keys(best).forEach(tail => {
     const p = best[tail], a = AC[tail];
     if (p.none) { if (!a.fix) a.src = p.src; return; }
-    if (!a.fix || p.t >= a.fix.t) {
+    if (!a.fix || p.t > a.fix.t + 500) {
       const moved = !a.fix || a.fix.lat !== p.lat || a.fix.lon !== p.lon;
-      a.fix = p; a.src = p.src;
+      if (a.fix && p.t - a.fix.t > 1800000) { a.trail = []; a.alts = []; a.slow0 = 0; }
+      updateDown(a, p); a.fix = p; a.src = p.src; ch = true;
       if (moved) { a.trail.push([p.lat, p.lon]); if (a.trail.length > 80) a.trail.shift(); trails[tail].setLatLngs(a.trail); }
     }
   });
-  drawSources(); render();
+  if (ch) saveFixes();
 }
 function drawSources() {
-  $('srcs').innerHTML = Object.keys(srcHealth).map(n => { const h = srcHealth[n]; return '<span title="' + esc(h.err || 'ok') + '"><span class="dot" style="background:' + (h.ok ? 'var(--ok)' : 'var(--bad)') + '"></span>' + esc(n) + '</span>'; }).join(' &nbsp;');
+  $('srcs').innerHTML = Object.keys(srcHealth).map(n => { const h = srcHealth[n]; return '<span title="' + esc(h.err || 'ok') + '"><span class="dot" style="background:' + (h.ok ? 'var(--ok)' : 'var(--bad)') + '"></span>' + esc(n) + (h.ok && feedOld ? ' (delayed ' + fmtAge(feedOld) + ')' : '') + '</span>'; }).join(' &nbsp;');
   const anyOk = Object.values(srcHealth).some(h => h.ok), b = $('banner');
   if (anyOk) window._lastOk = Date.now(); else if (!window._firstBad) window._firstBad = Date.now();
   const quiet = anyOk || (Date.now() - (window._lastOk || window._firstBad || Date.now())) < 45000;
@@ -422,14 +458,14 @@ function drawSources() {
 function status(a, now) {
   if (!a.fix) return { k: 'none', label: 'NO ADS-B', age: null };
   const age = (now - a.fix.t) / 1000;
-  if (age > CONFIG.lostSec) return { k: 'lost', label: 'LOST ' + fmtAge(age), age };
-  if (age > CONFIG.staleSec) return { k: 'stale', label: 'STALE ' + fmtAge(age), age };
-  return { k: a.fix.ground || (a.fix.alt != null && a.fix.alt < 50 && (a.fix.gs || 0) < 30) ? 'gnd' : 'air', label: a.fix.ground || (a.fix.alt != null && a.fix.alt < 50 && (a.fix.gs || 0) < 30) ? 'ON GROUND' : 'AIRBORNE', age };
+  const gone = age > CONFIG.lostSec ? 'lost' : age > CONFIG.staleSec ? 'stale' : '';
+  if (gone) { const w = likelyLanded(a, now); return { k: gone, age, likely: w, label: a.down ? 'ON GROUND, last heard ' + fmtAge(age) + ' ago' : w ? 'LIKELY LANDED, not confirmed' : 'NO SIGNAL ' + fmtAge(age) }; }
+  return { k: a.down ? 'gnd' : 'air', label: a.down ? 'ON GROUND' : 'AIRBORNE', age };
 }
 function curPos(a, now) {
   const f = a.fix; if (!f) return null;
-  const dt = Math.min(Math.max((now - f.t) / 1000, 0), 90);
-  if (f.gs > 40 && f.trk != null && !f.ground && dt > 0) return move([f.lat, f.lon], f.trk, f.gs * dt / 3600);
+  const dt = Math.min(Math.max((now - f.t) / 1000, 0), 30);
+  if (f.gs > 40 && f.trk != null && !a.down && !(f.desc && f.alt < 1000) && dt > 0) return move([f.lat, f.lon], f.trk, f.gs * dt / 3600);
   return [f.lat, f.lon];
 }
 function destList() {
@@ -439,9 +475,9 @@ function destList() {
 }
 function etaText(a, dest, now) {
   const ll = curPos(a, now); if (!ll || !dest) return null;
-  const d = dist(ll, dest.ll), sp = a.fix.gs > 40 && !a.fix.ground ? a.fix.gs : CONFIG.cruiseKt;
+  const d = dist(ll, dest.ll), sp = a.fix.gs > 40 && !a.down && now - a.fix.t < 120000 ? a.fix.gs : CONFIG.cruiseKt;
   const min = d / sp * 60;
-  return { d, min, assumed: !(a.fix.gs > 40 && !a.fix.ground) };
+  return { d, min, assumed: !(a.fix.gs > 40 && !a.down && now - a.fix.t < 120000) };
 }
 /* ---------- render ---------- */
 const sel = {};
@@ -454,7 +490,7 @@ function render() {
     if (!fx) h += '<div class="mut">No position received. The transponder may be off, or the aircraft is out of receiver range.</div>';
     else {
       h += '<div class="grid"><div><b>' + (fx.alt == null ? '--' : (fx.ground ? 'GND' : Math.round(fx.alt))) + '</b><span>alt ft</span></div><div><b>' + (fx.gs == null ? '--' : Math.round(fx.gs)) + '</b><span>speed kt</span></div><div><b>' + (fx.trk == null ? '--' : String(Math.round(fx.trk)).padStart(3, '0')) + '</b><span>track</span></div><div><b>' + (st.age == null ? '--' : fmtAge(st.age)) + '</b><span>age</span></div></div>';
-      const cur = a.target || (dests.length ? nearest(a, dests, now) : ''), dest = dests.find(d => d.id === cur) || dests[0];
+      const tw = typeof etaNow !== 'undefined' && etaNow && etaNow.f === f ? dests.find(d => d.n === etaNow.B.n) : null, cur = a.target || (tw ? tw.id : '') || (dests.length ? nearest(a, dests, now) : ''), dest = dests.find(d => d.id === cur) || dests[0];
       h += '<div class="row"><select data-t="' + f.tail + '">' + dests.map(d => '<option value="' + d.id + '"' + (d.id === cur ? ' selected' : '') + '>' + esc(d.n) + '</option>').join('') + '</select><button class="btn" data-center="' + f.tail + '">Find</button></div>';
       const e = etaText(a, dest, now);
       if (e) h += '<div class="row"><div class="eta">' + e.d.toFixed(1) + ' nm <small>straight line</small></div><div class="eta">' + Math.max(1, Math.round(e.min)) + ' min <small>' + (e.assumed ? 'at ' + CONFIG.cruiseKt + ' kt assumed' : 'at current speed') + '</small></div></div>';
@@ -462,12 +498,58 @@ function render() {
     }
     el.innerHTML = h;
     const m = marks[f.tail], ll = curPos(a, now);
-    if (ll) { m.setLatLng(ll); m.setOpacity(st.k === 'lost' ? .35 : st.k === 'stale' ? .6 : 1); const hr = m.getElement(); if (hr) { const r = hr.querySelector('.hrot'); if (r) r.style.transform = 'rotate(' + (fx.trk || 0) + 'deg)'; } }
+    if (ll) { m.setLatLng(ll); m.setOpacity(st.k === 'lost' ? .6 : st.k === 'stale' ? .75 : 1); const hr = m.getElement(); if (hr) { const r = hr.querySelector('.hrot'); if (r) r.style.transform = 'rotate(' + (fx.trk || 0) + 'deg)'; const lb = hr.querySelector('.hlabel'), tx = f.short + (st.k === 'lost' || st.k === 'stale' ? (st.likely ? ' likely landed ' : a.down ? ' on ground ' : ' last seen ') + fmtAge(st.age) + ' ago' : ''); const et = typeof etaNow !== 'undefined' && etaNow && etaNow.f === f && etaNow.min != null && st.k === 'air' ? ' ETA ' + hmin(etaNow.min) : ''; if (lb && lb.dataset.tx !== tx + et) { lb.dataset.tx = tx + et; lb.innerHTML = esc(tx) + (et ? '<span class="eta2">' + et + '</span>' : ''); lb.classList.toggle('old', st.k === 'lost' || st.k === 'stale'); } } }
   });
 }
 function nearest(a, dests, now) { const ll = curPos(a, now); if (!ll) return dests[0].id; let b = dests[0], bd = 1e9; dests.forEach(d => { const x = dist(ll, d.ll); if (x < bd) { bd = x; b = d; } }); return b.id; }
 
 /* ---------- traffic ---------- */
+/* ---- traffic watch: aircraft converging with, or flying the same way as, our airborne helicopters.
+   Positions are several seconds old and only aircraft that broadcast are seen. Awareness only, not collision avoidance. ---- */
+let wData = null; const layWatch = L.layerGroup().addTo(map), wToast = {};
+const W = { sameNm: 8, sameDeg: 30, vert: 1000, cpaNm: 2, cpaMin: 5, redNm: 1, redVert: 500, redMin: 2, maxAge: 45 };
+function closest(own, o, now) {   // straight-line projection of both aircraft
+  const k = Math.cos(rad(own.ll[0])) * 60, x = (o.ll[1] - own.ll[1]) * k, y = (o.ll[0] - own.ll[0]) * 60;
+  const v = q => [q.gs * Math.sin(rad(q.trk)) / 60, q.gs * Math.cos(rad(q.trk)) / 60], a = v(own), b = v(o), vx = b[0] - a[0], vy = b[1] - a[1], vv = vx * vx + vy * vy;
+  const t = vv < 1e-6 ? 0 : Math.max(0, -(x * vx + y * vy) / vv);
+  return { d: Math.hypot(x, y), t, cpa: Math.hypot(x + vx * t, y + vy * t) };
+}
+function watchList(now) {
+  const out = [], gaps = [], up = FLEET.filter(f => status(AC[f.tail], now).k === 'air');
+  up.forEach(f => {
+    const a = AC[f.tail], fx = a.fix; if (fx.gs == null || fx.trk == null || now - fx.t > W.maxAge * 1000) { gaps.push(f.name + ': position too old'); return; }
+    if (!wData || now - wData.t > 60000) { gaps.push(f.name + ': traffic feed not updating'); return; }
+    if (dist(wData.c, [fx.lat, fx.lon]) + 10 > wData.r) { gaps.push(f.name + ': too far from the map view, move the map closer'); return; }
+    const own = { ll: curPos(a, now), gs: fx.gs, trk: fx.trk };
+    const others = wData.ac.map(o => ({ o, id: o.id, type: o.type, lat: o.lat, lon: o.lon, t: o.pt, gs: o.gs, trk: o.trk, hasTrk: o.hasTrk, alt: o.alt, vr: o.vr }))
+      .concat(FLEET.filter(g => g !== f && FLEET.indexOf(g) > FLEET.indexOf(f) && up.indexOf(g) >= 0).map(g => { const x = AC[g.tail].fix; return { id: g.name, type: 'ours', lat: x.lat, lon: x.lon, t: x.t, gs: x.gs, trk: x.trk, hasTrk: x.trk != null, alt: x.alt, vr: x.vr }; }));
+    others.forEach(o => {
+      const age = (now - o.t) / 1000; if (o.alt === 'GND' || age > W.maxAge) return; if (Math.abs(o.lat - fx.lat) > .7) return;
+      const gs = o.gs || 0; if (gs > 30 && !o.hasTrk) return;
+      const q = { ll: gs > 30 ? move([o.lat, o.lon], o.trk, gs * age / 3600) : [o.lat, o.lon], gs, trk: o.trk || 0 }, c = closest(own, q, now); if (c.d > 30) return;
+      const dv = o.alt != null && fx.alt != null ? o.alt - fx.alt : null, dvAt = dv == null ? null : dv + ((o.vr || 0) - (fx.vr || 0)) * Math.min(c.t, 2);
+      const vs = dv == null ? 0 : dv * dvAt <= 0 ? 0 : Math.min(Math.abs(dv), Math.abs(dvAt)); if (vs > W.vert) return;
+      const dt = Math.abs((q.trk - own.trk + 540) % 360 - 180), conv = c.cpa <= W.cpaNm && c.t <= W.cpaMin && (c.t > 0 || c.d <= W.cpaNm), same = gs > 30 && dt <= W.sameDeg && c.d <= W.sameNm;
+      if (!conv && !same) return;
+      out.push({ f, id: o.id, type: o.type, ll: q.ll, own: own.ll, d: c.d, t: c.t, cpa: c.cpa, dv, conv, same, red: conv && c.cpa <= W.redNm && c.t <= W.redMin && vs <= W.redVert, b: brg(own.ll, q.ll) });
+    });
+  });
+  out.sort((a, b) => (b.red - a.red) || (b.conv - a.conv) || (a.conv ? a.t - b.t : a.d - b.d));
+  return { up, out, gaps };
+}
+function drawWatch() {
+  const now = Date.now(), w = watchList(now); layWatch.clearLayers(); window._watch = w;
+  const rel = x => x.dv == null ? 'altitude not reported' : Math.abs(x.dv) < 100 ? 'same altitude' : Math.round(Math.abs(x.dv) / 100) * 100 + ' ft ' + (x.dv > 0 ? 'above' : 'below');
+  const say = x => x.conv ? (x.t < .2 ? 'close now' : 'closest in ' + (x.t < 1 ? 'under 1 min' : Math.round(x.t) + ' min') + ', about ' + x.cpa.toFixed(1) + ' nm apart') : 'flying the same way';
+  const show = w.out.slice(0, 6);
+  $('watchOut').innerHTML = (show.map(x => '<div class="w' + (x.red ? ' red' : '') + '" data-ll="' + x.ll.join() + '"><b>' + esc(x.f.short) + ' and ' + esc(x.id) + '</b>' + (x.type && x.type !== 'ours' ? ' <span class="mut">' + esc(x.type) + '</span>' : '') + '<br>' + (x.conv ? '<b style="color:' + (x.red ? '#ff6b81' : '#fbbf24') + '">CONVERGING</b> ' : '<b>SAME DIRECTION</b> ') + esc(say(x)) + '<br><span class="mut">' + x.d.toFixed(1) + ' nm ' + compass(x.b) + ', ' + rel(x) + '</span></div>').join('') || (w.up.length ? (w.gaps.length < w.up.length ? 'No broadcasting traffic on a similar or converging path.' : '') : 'No helicopter airborne.')) +
+    w.gaps.map(g => '<div style="color:#ffb14a">Not checked. ' + esc(g) + '</div>').join('') + '<div class="mut" style="font-size:11px;margin-top:4px">Awareness only, not collision avoidance. Positions are seconds old, and aircraft without ADS-B are not shown.</div>';
+  show.forEach(x => { const col = x.red ? '#ff3b57' : '#fbbf24';
+    L.polyline([x.own, x.ll], { color: col, weight: x.red ? 3 : 2, dashArray: x.conv ? null : '4 6', interactive: false }).addTo(layWatch);
+    L.circleMarker(x.ll, { radius: 14, color: col, weight: 3, fill: false, interactive: false }).addTo(layWatch).bindTooltip(esc(x.id) + ' ' + x.d.toFixed(1) + ' nm, ' + rel(x), { permanent: true, direction: 'bottom', offset: [0, 12], className: 'basetip' });
+    if (x.red) { const key = x.f.tail + x.id; if (!wToast[key] || now - wToast[key] > 300000) toast('TRAFFIC: ' + x.id + ' converging with ' + x.f.name + ', ' + x.d.toFixed(1) + ' nm, ' + rel(x), true); wToast[key] = now; } });
+}
+$('watchOut').onclick = e => { const d = e.target.closest('.w'); if (d) map.setView(d.dataset.ll.split(',').map(Number), Math.max(map.getZoom(), 11)); };
 let tBusy = false, tData = []; const tStore = {};
 const tMap = {};
 function drawTraffic() {
@@ -538,20 +620,24 @@ async function routeFill(a) {
 }
 function trafficPopup(a) { const k = aircraftClass(a); return '<div style="font-size:20px;font-weight:900;color:' + k.color + '">' + k.label + '</div>' + (k.name ? '<div style="font-size:16px;font-weight:800">' + esc(k.name) + '</div>' : '') + '<b>' + esc(a.id) + '</b>' + (a.flight ? ' (callsign ' + esc(a.flight) + ')' : '') + '<br><b>' + esc(typeName(a.type, a.desc, a.cat)) + '</b>' + (a.type ? ' <span class="mut">[' + esc(a.type) + ']</span>' : '') + (a.own && a.own !== k.name ? '<br>Operator: ' + esc(a.own) : '') + '<div id="rt-' + a.id.replace(/[^A-Z0-9]/g, '') + '" style="margin-top:4px" class="mut">Looking up route</div>' + '<br>' + (a.alt === 'GND' ? 'On the ground' : (a.alt == null ? 'Altitude not reported' : a.alt.toLocaleString() + ' ft')) + (a.gs != null ? ', ' + Math.round(a.gs) + ' kt' : '') + ', heading ' + String(Math.round(a.trk || 0)).padStart(3, '0') + '\u00b0'; }
 async function loadTraffic() {
-  if (!state.traffic) { tData = []; drawTraffic(); $('tfList').innerHTML = '<span class="mut">Traffic is off. Turn on the Traffic button.</span>'; return; }
   if (tBusy) return; tBusy = true;
   try {
     const c = map.getCenter(), r = Math.min(150, Math.max(15, Math.round(dist([c.lat, c.lng], [map.getBounds().getNorth(), c.lng]))));
-    const o = await getJson(RELAY + '?lat=' + c.lat.toFixed(3) + '&lon=' + c.lng.toFixed(3) + '&r=' + r, 25000);
-    const fresh = (o.ac || []).filter(a => a.lat != null && !AC[String(a.r || '').toUpperCase()]).slice(0, 400).map(a => ({
+    // widen the search so traffic around every airborne helicopter is covered, up to 150 nm from the map center
+    let rq = r; FLEET.forEach(f => { const a = AC[f.tail]; if (status(a, Date.now()).k === 'air') rq = Math.max(rq, Math.min(150, Math.ceil(dist([c.lat, c.lng], [a.fix.lat, a.fix.lon]) + 15))); });
+    const o = await getJson(RELAY + '?lat=' + c.lat.toFixed(3) + '&lon=' + c.lng.toFixed(3) + '&r=' + rq, 25000);
+    const own = {}; normAdsb(o, 'public ADS-B').forEach(p => { if (!p.none) own[p.tail] = p; }); applyFixes(own);
+    const all = (o.ac || []).filter(a => a.lat != null && !AC[String(a.r || '').toUpperCase()]).map(a => ({
+      pt: Date.now() - (a.seen_pos != null ? +a.seen_pos : +a.seen || 0) * 1000, vr: a.baro_rate != null ? +a.baro_rate : (a.geom_rate != null ? +a.geom_rate : null), hasTrk: a.track != null,
       id: String(a.r || (a.flight || '').trim() || a.hex || '?').toUpperCase(), type: a.t || '', lat: a.lat, lon: a.lon,
       alt: a.alt_baro === 'ground' ? 'GND' : (a.alt_baro != null ? +a.alt_baro : null), gs: a.gs != null ? +a.gs : null, trk: a.track || 0,
       mil: !!(a.dbFlags & 1), heli: a.category === 'A7', desc: a.desc || '', own: a.ownOp || '', flight: (a.flight || '').trim(), cat: a.category || '', hex: a.hex || ''
     }));
+    wData = { t: Date.now(), c: [c.lat, c.lng], r: rq, ac: all }; const fresh = all.slice(0, 400);
     const nowT = Date.now(); fresh.forEach(a => { tStore[a.id + '|' + (a.hex || '')] = { a, t: nowT }; });
     Object.keys(tStore).forEach(k => { if (nowT - tStore[k].t > 60000) delete tStore[k]; });
     tData = Object.keys(tStore).map(k => tStore[k].a);
-    drawTraffic(); drawTrafficList();
+    drawTraffic(); if (state.traffic) drawTrafficList(); else $('tfList').innerHTML = '<span class="mut">Traffic is off. Turn on the Traffic button.</span>';
   } catch (e) { $('tfList').innerHTML = '<span class="mut">Traffic feed unavailable right now.</span>'; }
   tBusy = false;
 }
@@ -638,8 +724,9 @@ const BASE_DEF = { SOUTH: [24.5815, -81.7421], NORTH: [24.7262, -81.0514] };   /
 const BASE_NAME = { SOUTH: 'Trauma Star South base (LKMC helipad)', NORTH: 'Marathon base (Sheriff aviation hangar)' };
 function getBases() { let o = {}; try { o = JSON.parse(localStorage.getItem('opsmapBases') || '{}') || {}; } catch (e) {} return Object.assign({}, BASE_DEF, o); }
 function setBase(which, ll) { const b = getBases(); b[which] = ll; try { localStorage.setItem('opsmapBases', JSON.stringify(b)); } catch (e) {} placing = null; map.getContainer().style.cursor = ''; $('areaMsg').textContent = which + ' base set.'; drawBases(); }
+let clean = (function () { try { return localStorage.getItem('opsmapClean') === '1'; } catch (e) { return false; } })();
 function drawBases() {
-  layBases.clearLayers(); layRings.clearLayers();
+  layBases.clearLayers(); layRings.clearLayers(); if (clean) return;
   const b = getBases(), cols = { NORTH: '#7c9cff', SOUTH: '#ffb14a' }, u = curUnit(), ab = tripAB();
   Object.keys(b).forEach(k => {
     const ll = b[k], c = cols[k] || '#fff';
@@ -710,7 +797,7 @@ L.polygon([[25.76, -80.19], [32.30, -64.78], [18.47, -66.11]], { color: '#f59e0b
 [['Miami', 25.76, -80.19], ['Bermuda', 32.30, -64.78], ['San Juan', 18.47, -66.11]].forEach(p => L.circleMarker([p[1], p[2]], { radius: 4, color: '#f59e0b', fillOpacity: 1 }).bindTooltip(p[0]).addTo(layBt));
 toggleLayer('arBt', layBt, null);
 toggleLayer('arCounties', layCounties, loadCounties); toggleLayer('arAir', layAir, loadAir); toggleLayer('arSua', laySua, loadSua); toggleLayer('arTfr', layTfr, loadTfr);
-$('arBases').onchange = drawBases; $('arRings').onchange = drawBases;
+(function () { let o = {}; try { o = JSON.parse(localStorage.getItem('opsmapAreas') || '{}') || {}; } catch (e) {} ['arBases', 'arRings'].forEach(id => { if (id in o) $(id).checked = !!o[id]; $(id).onchange = () => { try { localStorage.setItem('opsmapAreas', JSON.stringify({ arBases: $('arBases').checked, arRings: $('arRings').checked })); } catch (e) {} drawBases(); }; }); })();
 function startPlace(w) { placing = w; map.getContainer().style.cursor = 'crosshair'; $('areaMsg').textContent = 'Tap the map where the ' + w + ' base is.'; }
 $('baseN').onclick = () => startPlace('NORTH'); $('baseS').onclick = () => startPlace('SOUTH');
 $('heliSel').innerHTML = HELI.map((h, i) => '<option value="' + i + '">' + esc(h.n) + '</option>').join('');
@@ -722,6 +809,17 @@ drawBases();
 /* ---------- controls ---------- */
 function flip(id, key, fn) { $(id).onclick = () => { state[key] = !state[key]; $(id).classList.toggle('on', state[key]); fn && fn(); }; }
 flip('tgRadar', 'radar', showRadar);
+/* Lightning: NOAA nowCOAST strike density (15-minute totals on an 8 km grid). */
+let ltgLayer = null, ltgOk = 0, ltgBad = 0;
+function drawLtg() {
+  if (ltgLayer) { map.removeLayer(ltgLayer); ltgLayer = null; } ltgOk = ltgBad = 0; $('tgLtg').textContent = 'Lightning'; if (!state.ltg) return;
+  const lay = L.tileLayer.wms('https://nowcoast.noaa.gov/geoserver/observations/lightning_detection/ows', { layers: 'ldn_lightning_strike_density', format: 'image/png', transparent: true, version: '1.3.0', opacity: .75, zIndex: 410, tileSize: 512, attribution: 'Lightning: NOAA nowCOAST', _t: Math.floor(Date.now() / 300000) });
+  lay.on('tileload', () => { if (lay === ltgLayer) { ltgOk++; $('tgLtg').textContent = 'Lightning'; } }).on('tileerror', () => { if (lay === ltgLayer && ++ltgBad && !ltgOk) $('tgLtg').textContent = 'Lightning: no data'; });
+  ltgLayer = lay; lay.addTo(map);
+}
+try { if (localStorage.getItem('opsmapLtg') === '0') { state.ltg = false; $('tgLtg').classList.remove('on'); } } catch (e) {}
+flip('tgLtg', 'ltg', () => { try { localStorage.setItem('opsmapLtg', state.ltg ? '1' : '0'); } catch (e) {} drawLtg(); });
+drawLtg(); setInterval(drawLtg, 5 * 60000);
 flip('tgSat', 'sat', () => { if (satLayer) { state.sat ? satLayer.addTo(map) : map.removeLayer(satLayer); } });
 flip('tgTraffic', 'traffic', loadTraffic);
 flip('tgLight', 'light', () => { if (state.light) { map.removeLayer(tileDark); tileLight.addTo(map); } else { map.removeLayer(tileLight); tileDark.addTo(map); } });
@@ -740,9 +838,9 @@ function tripPoints() {
   FLEET.forEach(f => { const p = curPos(AC[f.tail], Date.now()); if (p) o.push({ n: f.name + ' (now)', ll: p }); });
   return o;
 }
-let unit = (function () { try { return localStorage.getItem('opsmapUnit') || ''; } catch (e) { return ''; } })(), fromManual = false;
+let unit = (function () { try { return localStorage.getItem('opsmapUnit') || ''; } catch (e) { return ''; } })();
 function setUnit(u, move) {
-  unit = u; try { localStorage.setItem('opsmapUnit', u); } catch (e) {} fromManual = false;
+  unit = u; try { localStorage.setItem('opsmapUnit', u); } catch (e) {} if (u) { tripSel.from = u === 'S' ? BASE_NAME.SOUTH : BASE_NAME.NORTH; try { localStorage.setItem('opsmapTrip', JSON.stringify(tripSel)); } catch (e) {} }
   $('tgTSS').classList.toggle('on', u === 'S'); $('tgTSN').classList.toggle('on', u === 'N');
   fillTrip(); const b = getBases(), ll = u === 'S' ? b.SOUTH : b.NORTH;
   if (move && ll) map.setView(ll, 11);
@@ -761,22 +859,55 @@ function tripStats() {
     const r = j && j.routes && j.routes[0]; driveCache[key] = r ? { min: r.duration / 60, mi: r.distance / 1609.34, est: false } : est; if (me === tsSeq) draw(driveCache[key]);
   }).catch(() => { driveCache[key] = est; if (me === tsSeq) draw(est); });
 }
+/* ---- live ETA: the chosen helicopter to the LANDING point in the trip bar ---- */
+let etaPick = (function () { try { return localStorage.getItem('opsmapEtaAc') || ''; } catch (e) { return ''; } })(), etaNow = null;
+function liveEta(now) {
+  const B = tripAB()[1]; if (!B) return null;
+  const isAir = f => status(AC[f.tail], now).k === 'air', up = FLEET.filter(isAir);
+  let f = FLEET.find(x => x.tail === etaPick);
+  if (!f) { if (!up.length) return { B, msg: 'No helicopter airborne' }; const to = up.filter(x => offTrack(x, B, now) <= 60); if (up.length === 1) f = up[0]; else if (to.length === 1) f = to[0]; else return { B, msg: up.length + ' airborne: tap to choose one' }; }
+  const a = AC[f.tail], st = status(a, now), ll = curPos(a, now); if (!ll) return { f, B, msg: 'no position yet' };
+  const d = dist(ll, B.ll), gs = a.fix.gs;
+  if (st.k === 'gnd') return { f, B, d, msg: d <= 1.5 ? 'landed' : 'on the ground, ' + d.toFixed(0) + ' nm away' };
+  if (st.k !== 'air') return { f, B, d, msg: st.label + ', no live ETA' };
+  if (d <= 1.5) return { f, B, d, msg: 'arriving' };
+  if (gs == null || gs < 40) return { f, B, d, msg: 'too slow to estimate, ' + d.toFixed(0) + ' nm away' };
+  if (offTrack(f, B, now) > 60) return { f, B, d, msg: 'not heading there now, ' + d.toFixed(0) + ' nm away' };
+  return { f, B, d, gs, min: d / gs * 60 };
+}
+function offTrack(f, B, now) { const a = AC[f.tail], ll = curPos(a, now); if (!ll || a.fix.trk == null) return 0; return Math.abs((brg(ll, B.ll) - a.fix.trk + 540) % 360 - 180); }
+function drawEta() {
+  const now = Date.now(), e = etaNow = liveEta(now), el = $('liveEta'); if (!e) { el.innerHTML = ''; return; }
+  const who = '<small>LIVE ETA' + (e.f ? ' &middot; ' + esc(e.f.name) : '') + ' to ' + esc(e.B.n) + '</small>';
+  el.classList.toggle('off', e.min == null);
+  el.innerHTML = who + (e.min == null ? '<b>' + esc(e.msg) + '</b>' : '<b>' + hmin(e.min) + '</b><b>' + hm(now + e.min * 60000) + '</b><small>' + e.d.toFixed(0) + ' nm at ' + Math.round(e.gs) + ' kt, straight line</small>') + '<small style="margin-left:auto">' + (etaPick ? 'tap to change' : 'auto, tap to change') + '</small>';
+}
+$('liveEta').onclick = () => { const o = [''].concat(FLEET.map(f => f.tail)); etaPick = o[(o.indexOf(etaPick) + 1) % o.length]; try { localStorage.setItem('opsmapEtaAc', etaPick); } catch (e) {} drawEta(); };
+let tripSel = (function () { try { return JSON.parse(localStorage.getItem('opsmapTrip') || '{}') || {}; } catch (e) { return {}; } })();
+function saveTrip() { const t = id => { const e = $(id), o = e.options[e.selectedIndex]; return o ? o.textContent : ''; }; tripSel = { from: t('tpFrom'), to: t('tpTo') }; try { localStorage.setItem('opsmapTrip', JSON.stringify(tripSel)); } catch (e) {} }
+function pickTrip(from, to) { tripSel = { from: from || tripSel.from, to: to || tripSel.to }; try { localStorage.setItem('opsmapTrip', JSON.stringify(tripSel)); } catch (e) {} fillTrip(); olKey = ''; if (window._trip) tripGo(true, window._tripMode); }
 function fillTrip() {
   const pts = tripPoints(), selName = id => { const e = $(id), o = e.options[e.selectedIndex]; return o ? o.textContent : ''; };
-  const kf = selName('tpFrom'), kt = selName('tpTo');
+  const kf = tripSel.from || selName('tpFrom'), kt = tripSel.to || selName('tpTo');
   const html = pts.map((p, i) => '<option value="' + i + '">' + esc(p.n) + '</option>').join('');
   $('tpFrom').innerHTML = html; $('tpTo').innerHTML = html;
   const idx = (name, alt) => { let i = pts.findIndex(p => p.n === name); if (i < 0) i = pts.findIndex(p => p.n.indexOf(alt) >= 0); return String(Math.max(i, 0)); };
   const want = unit === 'S' ? BASE_NAME.SOUTH : unit === 'N' ? BASE_NAME.NORTH : null;
-  $('tpFrom').value = want && !fromManual ? idx(want, want) : idx(kf, 'Key West'); $('tpTo').value = idx(kt, 'Mount Sinai');
+  $('tpFrom').value = want && !tripSel.from ? idx(want, want) : idx(kf, 'Key West'); $('tpTo').value = idx(kt, 'Mount Sinai');
   applyNames(); tripStats();
 }
 /* ---- names on the map: hospitals (trip / all / off), airports, bases, airspace reasons ---- */
 let nameKey = '';
 let wxAll = [];
+const CLEAN_LAYERS = [['arCounties', () => layCounties], ['arAir', () => layAir], ['arSua', () => laySua], ['arBt', () => layBt]];
+function setClean(on, first) {
+  clean = on; $('cleanBtn').classList.toggle('on', on); try { localStorage.setItem('opsmapClean', on ? '1' : '0'); } catch (e) {}
+  CLEAN_LAYERS.forEach(x => { if (on) map.removeLayer(x[1]()); else if ($(x[0]).checked) x[1]().addTo(map); });
+  document.body.classList.toggle('clean', on); applyNames(true); if (!on) applyOtherNames();
+}
 function applyAirports() {
   const [A, B] = tripAB(); layWx.clearLayers();
-  wxAll.forEach(mk => { const g = mk.getLatLng(), ll = [g.lat, g.lng]; const on = NM.apt === 'all' || (NM.apt === 'trip' && ((A && dist(A.ll, ll) <= 4) || (B && dist(B.ll, ll) <= 4))); if (on) { layWx.addLayer(mk); relabel(mk, true, 'bottom'); } });
+  wxAll.forEach(mk => { const g = mk.getLatLng(), ll = [g.lat, g.lng]; const on = !clean && (NM.apt === 'all' || (NM.apt === 'trip' && ((A && dist(A.ll, ll) <= 4) || (B && dist(B.ll, ll) <= 4)))); if (on) { layWx.addLayer(mk); relabel(mk, true, 'bottom'); } });
 }
 function applyNames(force) {
   const [A, B] = tripAB();
@@ -784,12 +915,12 @@ function applyNames(force) {
   const inTrip = (ll, r) => (A && dist(A.ll, ll) <= r) || (B && dist(B.ll, ll) <= r);
   padMarkers.forEach(o => {
     const g = o.m.getLatLng(), ll = [g.lat, g.lng];
-    const on = NM.hosp === 'all' || (NM.hosp === 'trip' && inTrip(ll, 1.5));
+    const on = !clean && (NM.hosp === 'all' || (NM.hosp === 'trip' && inTrip(ll, 1.5)));
     o.m.unbindTooltip(); o.m.bindTooltip(o.n, on ? { permanent: true, direction: 'right', offset: [6, 0], className: 'padLbl' } : { direction: 'top' });
     if (on) { if (!map.hasLayer(o.m)) o.m.addTo(map); } else if (map.hasLayer(o.m)) map.removeLayer(o.m);
   });
   heliMarkers.forEach(o => {
-    const on = NM.heli === 'all' || (NM.heli === 'trip' && inTrip(o.h.ll, 1.0));
+    const on = !clean && (NM.heli === 'all' || (NM.heli === 'trip' && inTrip(o.h.ll, 1.0)));
     o.m.unbindTooltip(); o.m.bindTooltip(o.h.n + ' (scene helispot)', on ? { permanent: true, direction: 'right', offset: [6, 0], className: 'padLbl' } : { direction: 'top' });
     if (on) { if (!map.hasLayer(o.m)) o.m.addTo(map); } else if (map.hasLayer(o.m)) map.removeLayer(o.m);
   });
@@ -906,7 +1037,8 @@ async function tripGo(refresh, mode) {
 }
 $('areaBtn').onclick = () => $('areaDlg').classList.toggle('open'); $('areaClose').onclick = () => $('areaDlg').classList.remove('open');
 ['baseN', 'baseS', 'sceneSet'].forEach(id => $(id).addEventListener('click', () => $('areaDlg').classList.remove('open')));
-$('tpFrom').onchange = () => { fromManual = true; applyNames(); tripStats(); olKey = ''; if ($('msnPanel').classList.contains('open')) loadOutlook(); }; $('tpTo').onchange = () => { applyNames(); tripStats(); olKey = ''; if ($('msnPanel').classList.contains('open')) loadOutlook(); };
+$('tpNext').onclick = () => { saveTrip(); const N = BASE_NAME.NORTH, at = tripSel.to; pickTrip(at, at === N ? BASE_NAME.SOUTH : N); };
+$('tpFrom').onchange = () => { saveTrip(); applyNames(); tripStats(); olKey = ''; if ($('msnPanel').classList.contains('open')) loadOutlook(); }; $('tpTo').onchange = () => { saveTrip(); applyNames(); tripStats(); olKey = ''; if ($('msnPanel').classList.contains('open')) loadOutlook(); };
 $('tgTSS').onclick = () => setUnit(unit === 'S' ? '' : 'S', true); $('tgTSN').onclick = () => setUnit(unit === 'N' ? '' : 'N', true);
 const runTrip = mode => { try { togglePanel(true); } catch (e) {} tripGo(false, mode); setTimeout(() => { try { $('tripCard').scrollIntoView({ block: 'nearest' }); } catch (e) {} }, 50); };
 $('tpGo').onclick = () => runTrip('direct'); $('tpChain').onclick = () => runTrip('chain'); setInterval(() => { if (window._trip) tripGo(true, window._tripMode); }, 300000); fillTrip(); setInterval(fillTrip, 30000); $('tgTSS').classList.toggle('on', unit === 'S'); $('tgTSN').classList.toggle('on', unit === 'N');
@@ -949,19 +1081,20 @@ function evAdd(f, type, fx, extra) {
   driveLog({ type: 'event', time: iso(e.t), tail: f.tail, aircraft: f.name, event: type, place: e.place, alt_ft: e.alt, gs_kt: e.gs, lat: e.lat, lon: e.lon, note: e.note });
 }
 function evTrack(f, k, p) {
-  const fx = AC[f.tail].fix, L = evLast[f.tail] = evLast[f.tail] || { good: null, airStart: 0 }, S = msnState[f.tail] || {};
+  const fx = AC[f.tail].fix, L = evLast[f.tail] = evLast[f.tail] || { good: AC[f.tail].fix ? (p === undefined && k !== 'air' && AC[f.tail].down ? 'gnd' : 'air') : null, airStart: 0 }, S = msnState[f.tail] || {};
   const up = k === 'air' || k === 'gnd', wasUp = p === 'air' || p === 'gnd';
   if (p === undefined || p === k) { if (up && p === undefined) { L.good = k; if (k === 'air') L.airStart = L.airStart || Date.now(); } return; }
   if (up && p === 'gnd' && k === 'air') { L.airStart = Date.now(); evAdd(f, 'TAKEOFF', fx, { place: S.leg ? S.leg.from : whereIs(fx).name, note: 'lifted off' }); }
   else if (up && p === 'air' && k === 'gnd') { evAdd(f, 'LANDED', fx, { note: L.airStart ? 'airborne ' + Math.round((Date.now() - L.airStart) / 60000) + ' min' : '' }); }
   else if (up && !wasUp) {
     if (k === 'gnd') { if (L.good === 'air') evAdd(f, 'LANDED', fx, { note: 'landed while the signal was lost' }); else evAdd(f, 'TRANSPONDER ON', fx, { note: p === 'none' ? 'first position received, on the ground' : 'signal back, on the ground' }); }
-    else { if (p === 'none') L.airStart = Date.now(); evAdd(f, p === 'none' ? 'TRANSPONDER ON' : 'SIGNAL REGAINED', fx, { note: 'airborne' }); }
+    else { if (p === 'none' || L.good === 'gnd') L.airStart = Date.now(); evAdd(f, p === 'none' ? 'TRANSPONDER ON' : L.good === 'gnd' ? 'TAKEOFF' : 'SIGNAL REGAINED', fx, { note: L.good === 'gnd' ? 'airborne when the signal came back' : 'airborne' }); }
   }
   else if (!up && wasUp) { evAdd(f, 'SIGNAL LOST', fx, { note: (p === 'air' ? 'was AIRBORNE, no position updates' : 'was on the ground') + (fx ? ', last heard ' + hm(fx.t) : '') }); }
   if (up) L.good = k;
 }
 function evCsv() { const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; return [['Time', 'Aircraft', 'Tail', 'Event', 'Place', 'Altitude ft', 'Speed kt', 'Lat', 'Lon', 'Note'].map(q).join(',')].concat(evLog.map(e => [iso(e.t), e.name, e.tail, e.type, e.place, e.alt, e.gs, e.lat, e.lon, e.note].map(q).join(','))).join('\n'); }
+const LOST_CLOSE_MS = 45 * 60000;   // after this long with no signal the leg is closed as not confirmed
 const PICK_MS = 60 * 60000;   // a North aircraft that lands at LKMC and leaves again within 60 minutes is picking up a patient, not ending its mission
 function finalizeMission(f, S, landTime, landAt) {
   const M = S.m; if (!M) return; S.m = null;
@@ -974,7 +1107,23 @@ function missionUpdate(f, k, p) {
   const now = Date.now(), fx = AC[f.tail].fix; let S = msnState[f.tail]; if (!S) S = msnState[f.tail] = { m: null, leg: null, stop: null, lastAlt: 0 };
   let dirty = false;
   if (S.stop && S.stop.pending && S.m && Date.now() - S.stop.start > PICK_MS) { finalizeMission(f, S, S.stop.start, S.stop.place); S.stop.pending = false; dirty = true; }
+  if (S.m && S.stop && now - S.stop.start > 6 * 3600000) { finalizeMission(f, S, S.stop.start, S.stop.place); dirty = true; }
+  if (S.leg && k !== 'air' && k !== 'gnd') {   // no signal: do not keep a flight open for ever
+    const last = Math.max(S.leg.start, (fx && fx.t) || S.leg.lastT || S.leg.start);
+    if (now - last > LOST_CLOSE_MS) {
+      const w = likelyLanded(AC[f.tail], now), at = w ? whereIs({ lat: w.ll[0], lon: w.ll[1] }) : { name: 'Landing not confirmed (signal lost' + (fx ? ', ' + whereIs(fx).name : '') + ')', type: 'other' }, L = S.leg; S.leg = null;
+      const cr = med(L.samples.filter(a => a >= 300)) || med(L.samples), nm = at.name + (w ? ' (not confirmed)' : '');
+      if (S.m) S.m.legs.push({ start: L.start, end: last, from: L.from, to: nm, cruise: cr, max: Math.round(L.max) });
+      driveLog({ type: 'leg', tail: f.tail, aircraft: f.name, takeoff: iso(L.start), landed: iso(last), from: L.from, to: nm, minutes: +((last - L.start) / 60000).toFixed(1), cruise_alt_ft: cr == null ? '' : cr, max_alt_ft: Math.round(L.max) });
+      S.stop = { place: nm, kind: at.type, start: last, approx: true, unconf: true };
+      if (S.m && at.type !== 'hospital' && at.type !== 'scene') {
+        if (at.name === BASE_NAME.SOUTH && S.m.launchFrom === BASE_NAME.NORTH && !S.m.stops.some(x => x.kind === 'hospital')) S.stop.pending = true; else finalizeMission(f, S, last, nm);
+      }
+      dirty = true;
+    }
+  }
   if (k === 'air') {
+    if (S.leg && fx) S.leg.lastT = fx.t;
     if (!S.leg) {
       let from = S.stop ? S.stop.place : (fx ? whereIs(fx).name : '');
       if (S.stop) { const st = S.stop; S.stop = null; if (st.pending && S.m) { if (now - st.start <= PICK_MS) st.kind = 'pickup'; else finalizeMission(f, S, st.start, st.place); } const rec = { type: 'stop', tail: f.tail, aircraft: f.name, place: st.place, kind: st.kind, arrived: iso(st.start), departed: iso(now), minutes: +((now - st.start) / 60000).toFixed(1), approx: !!st.approx }; driveLog(rec); if (S.m) S.m.stops.push({ place: st.place, kind: st.kind, start: st.start, end: now }); }
@@ -999,7 +1148,7 @@ function missionUpdate(f, k, p) {
         if (pick) S.stop.pending = true; else finalizeMission(f, S, now, w.name);
       }
       dirty = true;
-    } else if (!S.stop) { const w = whereIs(fx); S.stop = { place: w.name, kind: w.type, start: now, approx: true }; dirty = true; }
+    } else if (!S.stop || S.stop.unconf) { const w = whereIs(fx), st0 = S.stop ? S.stop.start : now; S.stop = { place: w.name, kind: w.type, start: st0, approx: true, pending: !!(S.stop && S.stop.pending) }; dirty = true; }
   }
   if (dirty || now - (S.saved || 0) > 15000) { S.saved = now; sv('opsmapMsn2', msnState); }
 }
@@ -1027,18 +1176,21 @@ async function loadOutlook() {
       dk.map((d, i) => '<div><b>' + new Date(d + 'T12:00').toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric' }) + '</b>' + (i === 0 ? '<div class="mut" style="font-size:11px">today</div>' : '') + '</div>' + cell(da[d]) + cell(db[d || dk[0]] || da[d])).join('') + '</div>';
   } catch (e) { olKey = ''; $('olOut').innerHTML = '<span class="mut">3-day forecast is not available right now.</span>'; }
 }
+function legSignal(f, now) { const a = AC[f.tail], st = status(a, now); if (st.k === 'air' || st.k === 'gnd') return null; const fx = a.fix; return { t: st.likely ? 'LIKELY LANDED, not confirmed' : 'NO SIGNAL' + (fx ? ' ' + fmtAge(st.age) : ''), d: fx ? 'last heard ' + hm(fx.t) + (fx.alt != null ? ' at ' + Math.round(fx.alt).toLocaleString() + ' ft' : '') + (st.likely ? ' near ' + st.likely.n : '') : 'no position received', likely: !!st.likely }; }
 function drawMissions() {
   const now = Date.now(), rows = [];
   FLEET.forEach(f => {
     const S = msnState[f.tail], fx = AC[f.tail].fix; if (!S || (!S.leg && !S.stop)) return;
     let h = '<div class="msnrow" style="border-left-color:' + f.color + '"><div><b style="font-size:18px">' + esc(f.name) + '</b> <span class="mut">' + f.tail + '</span></div>';
-    if (S.leg) {
+    const sig = S.leg ? legSignal(f, now) : null;
+    if (sig) h += '<div><b style="color:#ffb14a">' + esc(sig.t) + '</b> <span class="mut">took off ' + hm(S.leg.start) + ' from ' + esc(S.leg.from || '?') + '</span></div><div style="font-size:20px;font-weight:800">' + esc(sig.d) + '</div>' + (sig.likely ? '<div class="mut">Confirm by radio.</div>' : '');
+    else if (S.leg) {
       const cr = med(S.leg.samples.filter(a => a >= 300)) || med(S.leg.samples), live = fx && fx.alt != null && !fx.ground ? Math.round(fx.alt) : S.lastAlt;
       h += '<div><b style="color:#4ade80">AIRBORNE ' + dur(now - S.leg.start) + '</b> <span class="mut">since ' + hm(S.leg.start) + ' from ' + esc(S.leg.from || '?') + '</span></div>' +
         '<div class="bigalt">' + (live ? live.toLocaleString() : '--') + '<small>ft altitude</small></div>' +
         '<div style="font-size:20px;font-weight:800">' + (cr ? 'cruise ' + cr.toLocaleString() + ' ft' : '') + (fx && fx.gs != null ? ' &middot; ' + Math.round(fx.gs) + ' kt' : '') + '</div>';
     } else if (S.stop) {
-      const st = S.stop, label = st.kind === 'hospital' ? 'LANDED AT HOSPITAL' : st.kind === 'pickup' ? 'LANDED FOR PICKUP' : st.kind === 'base' ? 'ON THE GROUND AT BASE' : 'LANDED';
+      const st = S.stop, label = st.unconf ? 'LANDING NOT CONFIRMED' : st.kind === 'hospital' ? 'LANDED AT HOSPITAL' : st.kind === 'pickup' ? 'LANDED FOR PICKUP' : st.kind === 'base' ? 'ON THE GROUND AT BASE' : 'LANDED';
       h += '<div><b style="color:' + (st.kind === 'hospital' ? '#ffb14a' : '#9fb0c0') + '">' + label + '</b> ' + esc(st.place) + '</div><div class="bigalt">' + dur(now - st.start) + '<small>' + (st.kind === 'base' ? 'since landing (shutdown, fuel, supplies)' : 'time on the ground') + '</small></div><div class="mut">landed ' + hm(st.start) + (st.approx ? ' (or earlier: tracker was opened after landing)' : '') + '</div>';
     }
     if (S.m) h += '<div class="mut" style="flex-basis:100%">Mission: launched ' + hm(S.m.launch) + ' from ' + esc(S.m.launchFrom || '?') + ', ' + dur(now - S.m.launch) + ' so far' + (S.m.stops.filter(x => x.kind === 'hospital').length ? ', hospital: ' + esc(S.m.stops.filter(x => x.kind === 'hospital').map(x => x.place + ' ' + dur(x.end - x.start)).join('; ')) : '') + '</div>';
@@ -1047,10 +1199,13 @@ function drawMissions() {
   $('msnActive').innerHTML = rows.join('') || '<div class="mut">No aircraft position yet.</div>';
   const bits = [];
   FLEET.forEach(f => { const S = msnState[f.tail], fx = AC[f.tail].fix; if (!S || (!S.leg && !S.stop)) return;
-    if (S.leg) { const live = fx && fx.alt != null && !fx.ground ? Math.round(fx.alt) : S.lastAlt; bits.push('<span class="chip" style="border-color:' + f.color + '"><b>' + esc(f.name) + '</b> <span style="color:#4ade80">AIRBORNE ' + dur(now - S.leg.start) + '</span> ' + (live ? live.toLocaleString() + ' ft' : '') + (fx && fx.gs != null ? ' &middot; ' + Math.round(fx.gs) + ' kt' : '') + '</span>'); }
-    else { const st = S.stop; bits.push('<span class="chip" style="border-color:' + f.color + '"><b>' + esc(f.name) + '</b> ' + (st.kind === 'hospital' ? '<span style="color:#ffb14a">AT HOSPITAL ' + dur(now - st.start) + '</span>' : st.kind === 'pickup' ? 'PICKUP ' + dur(now - st.start) : 'ON GROUND ' + dur(now - st.start)) + '</span>'); } });
+    const sig = S.leg ? legSignal(f, now) : null;
+    if (sig) bits.push('<span class="chip" style="border-color:' + f.color + '"><b>' + esc(f.name) + '</b> <span style="color:#ffb14a">' + esc(sig.t) + '</span> ' + esc(sig.d) + '</span>');
+    else if (S.leg) { const live = fx && fx.alt != null && !fx.ground ? Math.round(fx.alt) : S.lastAlt; bits.push('<span class="chip" style="border-color:' + f.color + '"><b>' + esc(f.name) + '</b> <span style="color:#4ade80">AIRBORNE ' + dur(now - S.leg.start) + '</span> ' + (live ? live.toLocaleString() + ' ft' : '') + (fx && fx.gs != null ? ' &middot; ' + Math.round(fx.gs) + ' kt' : '') + '</span>'); }
+    else { const st = S.stop; bits.push('<span class="chip" style="border-color:' + f.color + '"><b>' + esc(f.name) + '</b> ' + (st.kind === 'hospital' ? '<span style="color:#ffb14a">AT HOSPITAL ' + dur(now - st.start) + '</span>' : st.kind === 'pickup' ? 'PICKUP ' + dur(now - st.start) : (st.unconf ? 'NO SIGNAL, landing not confirmed ' : 'ON GROUND ') + dur(now - st.start)) + '</span>'); } });
   const ms = window._metars || [], ng = ms.filter(m => wxNoGo(m)), ct = ms.filter(m => !wxNoGo(m) && cautionOf(m));
   if (ms.length) bits.push(ng.length ? '<span class="chip" style="background:#7a1020;border-color:#ff6b81">NO GO ' + esc(ng.map(m => m.icaoId).join(' ')) + '</span>' : ct.length ? '<span class="chip" style="background:#6b5300;border-color:#fbbf24">CAUTION ' + esc(ct.map(m => m.icaoId).join(' ')) + '</span>' : '<span class="chip" style="border-color:#4ade80;color:#4ade80">Airport weather good</span>');
+  const wl = (window._watch || { out: [] }).out, wr = wl.filter(x => x.red).length; if (wl.length) bits.unshift('<span class="chip" style="background:' + (wr ? '#7a1020;border-color:#ff6b81' : '#6b5300;border-color:#fbbf24') + '">Traffic: ' + esc(wl[0].f.short + ' and ' + wl[0].id) + ' ' + wl[0].d.toFixed(1) + ' nm' + (wl.length > 1 ? ' +' + (wl.length - 1) : '') + '</span>');
   $('msnRibbon').innerHTML = (bits.join('') || '<span class="mut">No aircraft active</span>') + '<span class="chip detbtn">' + ($('msnPanel').classList.contains('open') ? 'CLOSE &#9652;' : 'DETAILS &#9662;') + '</span>';
   $('evLog').innerHTML = evLog.slice(0, 40).map(e => '<div style="border-left:5px solid ' + (EV_COL[e.type] || '#888') + ';padding:2px 8px;margin-bottom:3px;background:var(--panel2);border-radius:6px"><b style="color:' + (EV_COL[e.type] || '#ccc') + '">' + esc(e.type) + '</b> ' + esc(e.name) + ' <span class="mut">' + clk(e.t) + '</span><br>' + esc(e.place || '') + (e.alt !== '' && e.alt != null ? ' &middot; ' + Number(e.alt).toLocaleString() + ' ft' : '') + (e.gs !== '' && e.gs != null ? ' &middot; ' + e.gs + ' kt' : '') + (e.note ? ' <span class="mut">(' + esc(e.note) + ')</span>' : '') + '</div>').join('') || '<div class="mut">No events yet. They are logged while this page is open.</div>';
   const startDay = new Date(); startDay.setHours(0, 0, 0, 0); const today = msnLog.filter(m => m.land >= startDay.getTime());
@@ -1077,7 +1232,7 @@ $('msnRibbon').onclick = () => togglePanel(); $('msnTog').onclick = () => toggle
 $('msnDrive').onclick = () => { const p = $('drivePane'); p.style.display = p.style.display === 'none' ? '' : 'none'; $('driveUrl').value = driveUrl(); $('driveMsg').textContent = driveUrl() ? 'Drive log is ON. ' + driveQ.length + ' waiting to send.' : 'Drive log is off.'; };
 $('driveSave').onclick = () => { const v = $('driveUrl').value.trim(); if (v && !/^https:\/\/script\.google\.com\//.test(v)) { $('driveMsg').textContent = 'That is not a Google Apps Script address.'; return; } try { v ? localStorage.setItem('opsmapDriveUrl', v) : localStorage.removeItem('opsmapDriveUrl'); } catch (e) {} $('driveMsg').textContent = v ? 'Saved. Drive log is ON.' : 'Removed. Drive log is off.'; driveFlush(); };
 $('driveTest').onclick = () => { if (!driveUrl()) { $('driveMsg').textContent = 'Save the address first.'; return; } driveLog({ type: 'test', time: iso(Date.now()), note: 'Test row from Flight Weather Tracker' }); driveFlush(); $('driveMsg').textContent = 'Test row sent. Check the "test" tab in your Google Sheet.'; };
-setInterval(drawMissions, 1000); drawMissions();
+setInterval(drawMissions, 1000); drawMissions(); setInterval(drawEta, 1000); drawEta();
 loadWeatherMaps(); startRadarLoop(); loadMetars(); poll(); loadTraffic();
 setInterval(poll, CONFIG.pollMs);
 setInterval(render, 1000);
@@ -1106,8 +1261,8 @@ function launchAlert(f) {
 }
 setInterval(() => {
   const now = Date.now();
-  FLEET.forEach(f => { const st = status(AC[f.tail], now), k = st.k, p = lastK[f.tail]; lastK[f.tail] = k; missionUpdate(f, k, p); evTrack(f, k, p); if (p === undefined || p === k) return;
-    if (k === 'air' && (p === 'gnd' || p === 'none')) launchAlert(f);
+  FLEET.forEach(f => { const st = status(AC[f.tail], now), k = st.k, p = lastK[f.tail]; lastK[f.tail] = k; const wasGood = (evLast[f.tail] || {}).good; missionUpdate(f, k, p); evTrack(f, k, p); if (p === undefined || p === k) return;
+    if (k === 'air' && (p === 'gnd' || p === 'none' || wasGood === 'gnd')) launchAlert(f);
     else if (k === 'air' && p !== 'air') toast(f.name + ' (' + f.tail + ') airborne', false);
     else if (k === 'gnd' && p === 'air') toast(f.name + ' (' + f.tail + ') landed', false);
     else if (k === 'stale' || k === 'lost') { if (p === 'air') toast(f.name + ' (' + f.tail + ') NO POSITION UPDATE while airborne', true); }
@@ -1116,15 +1271,22 @@ setInterval(() => {
 }, 2000);
 $('sndBtn').textContent = soundOn ? 'Sound alerts: on' : 'Sound alerts: off';
 $('sndBtn').onclick = () => { soundOn = !soundOn; try { localStorage.setItem('opsmapSound', soundOn ? '1' : '0'); } catch (e) {} $('sndBtn').textContent = soundOn ? 'Sound alerts: on' : 'Sound alerts: off'; if (soundOn) { audio(); siren('wail', 2); } };
-setInterval(loadTraffic, CONFIG.trafficMs);
+setInterval(loadTraffic, CONFIG.trafficMs); setInterval(drawWatch, 2000);
 setInterval(loadWeatherMaps, 5 * 60000);
 setInterval(loadMetars, 5 * 60000); renderMins(); setInterval(() => { if ($('minsForm').style.display === 'none') renderMins(); }, 600000);
 const fsExit = document.createElement('button'); fsExit.id = 'fsExit'; fsExit.textContent = 'Back to regular view'; document.body.appendChild(fsExit);
 function setFull(on) {
-  document.body.classList.toggle('full', on); try { togglePanel(false); } catch (e) {}
+  document.body.classList.toggle('full', on); document.body.classList.remove('info'); if ($('infoBtn')) $('infoBtn').textContent = 'Show info'; try { togglePanel(false); } catch (e) {}
   try { if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
   setTimeout(() => map.invalidateSize(), 150);
 }
+const mb = document.createElement('div'); mb.id = 'mapBtns'; mb.innerHTML = '<button class="btn" id="infoBtn">Show info</button><button class="btn" id="allBtn2">All aircraft</button><button class="btn" id="cleanBtn2">Clean map</button>'; document.body.appendChild(mb);
+$('infoBtn').onclick = () => { const on = document.body.classList.toggle('info'); $('infoBtn').textContent = on ? 'Hide info' : 'Show info'; if (!on) togglePanel(false); };
+function showAll() { const pts = FLEET.map(f => curPos(AC[f.tail], Date.now())).filter(Boolean); if (!pts.length) { toast('No aircraft position received yet', false); return; } if (pts.length === 1) map.setView(pts[0], 10); else map.fitBounds(pts, { padding: [70, 70], maxZoom: 12 }); }
+$('allBtn').onclick = showAll; $('allBtn2').onclick = showAll;
+$('cleanBtn').onclick = () => { setClean(!clean); $('cleanBtn2').textContent = clean ? 'Show places' : 'Clean map'; }; $('cleanBtn2').onclick = () => { setClean(!clean); $('cleanBtn2').textContent = clean ? 'Show places' : 'Clean map'; };
+if (clean) { setClean(true); $('cleanBtn2').textContent = 'Show places'; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { poll(); loadTraffic(); } });   // refresh at once when the screen is reopened
 $('fsBtn').onclick = () => setFull(true);
 fsExit.onclick = () => setFull(false);
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('full')) setFull(false); });
