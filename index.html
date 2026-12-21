@@ -111,13 +111,16 @@ body.full #banner{position:fixed;top:84px;left:0;right:0;z-index:1200}
 #fsBtn{font-size:20px;font-weight:800;padding:14px 22px;min-height:52px;background:#16324a;color:#fff;border:2px solid #5aa9e6;border-radius:12px}
 body.full #fsExit{display:block;padding:8px 14px;font-size:16px;min-height:44px}
 body.full:not(.info) #tripBar,body.full:not(.info) #msnStrip,body.full #routeBar{display:none!important}
+#goCard{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;text-align:left;font:inherit;border:0;border-radius:10px;padding:8px 12px;cursor:pointer;background:#4b5f70;color:#fff}
+#goCard .lv{font-size:26px;font-weight:900;line-height:1.1}#goCard .it{font-size:14px;font-weight:700}#goCard .why{flex:1 1 100%;font-size:14px;font-weight:600;line-height:1.4}
+#goCard.GO,#mapBtns #goPill.GO{background:#00c853;color:#04210f}#goCard.CAUTION,#mapBtns #goPill.CAUTION{background:#ffd600;color:#2b2300}#goCard.NOGO,#mapBtns #goPill.NOGO{background:#d50032;color:#fff}
 #liveEta{flex:1 1 100%;display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap;text-align:left;font:inherit;color:var(--ink);background:#0f3a2a;border:2px solid #4ade80;border-radius:10px;padding:6px 12px;cursor:pointer}
 #liveEta b{font-size:26px;line-height:1.1}#liveEta small{font-size:12px;font-weight:700;color:#b9e6cb}#liveEta.off{background:var(--panel2);border-color:var(--line)}#liveEta.off b{font-size:17px}
 .hlabel .eta2{color:#4ade80}
 #watchCard .w{padding:6px 8px;border-radius:8px;background:var(--panel2);border-left:6px solid #fbbf24;margin:6px 0;cursor:pointer}#watchCard .w.red{border-color:#ff3b57;background:#3a0f18}
-#mapBtns{position:fixed;left:10px;bottom:24px;z-index:1260;display:none;gap:8px}
+#mapBtns{position:fixed;flex-wrap:wrap;right:10px;left:10px;pointer-events:none;bottom:24px;z-index:1260;display:none;gap:8px}
 body.full #mapBtns{display:flex}body.full.info #mapBtns{bottom:92px}
-#mapBtns .btn{min-height:44px;font-size:16px;font-weight:800;padding:8px 14px;background:#16324ae6;color:#fff;border:2px solid #5aa9e6}
+#mapBtns .btn{pointer-events:auto;min-height:44px;font-size:16px;font-weight:800;padding:8px 14px;background:#16324ae6;color:#fff;border:2px solid #5aa9e6}
 #msnRibbon .chip{color:var(--ink)}
 .hlabel.old{color:#ffd27a;border-color:#ffb14a}
 @keyframes redflash{0%,100%{background:#ff1744;color:#fff}50%{background:#5a0010;color:#ffb3bd}}
@@ -125,6 +128,9 @@ body.full #mapBtns{display:flex}body.full.info #mapBtns{bottom:92px}
 .nogo{stroke:#ff1744 !important;stroke-width:4}
 .nogoBox{border-left:3px solid #ff1744;padding:2px 6px;color:#ff8a9a}
 #nogoBar{display:none !important}
+@media (max-width:600px){header{gap:5px;padding:6px}header h1{display:none}header .btn,header .tg{padding:5px 8px;font-size:13px}#fsBtn{font-size:15px;padding:6px 12px;min-height:36px}
+#tripBar{gap:6px;padding:6px 8px}#tripBar label{flex:1 1 40%}#tripBar .arw{display:none}#tripBar select{font-size:15px;min-height:42px;padding:6px}#tripBar .btn{min-height:40px;font-size:14px;flex:1 1 auto}
+#tripStats{flex-wrap:nowrap;overflow-x:auto}#tripStats .st{flex:0 0 auto}#tripStats .st b{font-size:18px}#goCard .lv{font-size:22px}#goCard .it{font-size:13px}#goCard{padding:6px 10px;gap:2px 12px}}
 </style>
 </head>
 <body>
@@ -191,7 +197,7 @@ body.full #mapBtns{display:flex}body.full.info #mapBtns{bottom:92px}
  </div>
 </div>
 <div id="olFull"><div class="row" style="position:sticky;top:0;background:var(--bg);padding:6px 0 10px;z-index:2"><h2 style="margin:0;font-size:22px">3-day weather outlook</h2><span class="sp"></span><button class="btn on" id="olFullClose" style="font-size:20px;font-weight:800;padding:12px 22px;min-height:50px">Close</button></div><div id="olFullTrip" style="font-size:18px;font-weight:800;margin-bottom:8px"></div><div id="olFullBody"></div></div>
-<section id="tripBar"><label>TAKEOFF<select id="tpFrom"></select></label><span class="arw">&#10132;</span><label>LANDING<select id="tpTo"></select></label><button class="btn" id="tpGo">Direct route</button><button class="btn" id="tpChain">Island chain</button><button class="btn" id="tpNext" title="Start the next leg from the place you just landed">Next leg</button><div id="tripStats"></div><button id="liveEta" type="button" title="Tap to choose which helicopter"></button></section>
+<section id="tripBar"><button id="goCard" type="button" title="Tap for the reasons"></button><label>TAKEOFF<select id="tpFrom"></select></label><span class="arw">&#10132;</span><label>LANDING<select id="tpTo"></select></label><button class="btn" id="tpGo">Direct route</button><button class="btn" id="tpChain">Island chain</button><button class="btn" id="tpNext" title="Start the next leg from the place you just landed">Next leg</button><div id="tripStats"></div><button id="liveEta" type="button" title="Tap to choose which helicopter"></button></section>
 <section id="msnStrip"><div id="msnRibbon" title="Tap to open or close the details"></div><div id="msnPanel"><div class="card" id="msnCard" style="margin:0">
  <h2>Mission board <span class="mut" style="font-weight:400;font-size:12px">launch, time at hospital, landing, cruise altitude</span><span class="sp"></span><button class="btn" id="msnTog">Hide</button></h2>
  <div id="msnBody"><div id="msnActive"></div><div id="msnLog" style="font-size:12px;margin-top:6px"></div><div style="margin-top:8px"><b>Event log</b> <span class="mut" style="font-size:12px">takeoffs, landings, signal lost, transponder on</span></div><div id="evLog" style="font-size:13px;margin-top:4px;max-height:210px;overflow:auto"></div>
@@ -665,7 +671,8 @@ function plainWx(m) {
 /* AW139 single-pilot VFR minimums (set by the operator; edit in the Airport weather card) */
 let MINS = Object.assign({ dayCeil: 800, dayVis: 3, nightCeil: 800, nightVis: 3 }, (function () { try { return JSON.parse(localStorage.getItem('opsmapMins2') || '{}'); } catch (e) { return {}; } })());
 function sunElev(ms, lat, lon) { const d = ms / 86400000 + 2440587.5 - 2451545.0, g = (357.529 + 0.98560028 * d) * Math.PI / 180, q = 280.459 + 0.98564736 * d, L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * Math.PI / 180, e = (23.439 - 0.00000036 * d) * Math.PI / 180, dec = Math.asin(Math.sin(e) * Math.sin(L)), ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), gm = (280.46061837 + 360.98564736629 * d) % 360, H = (gm + lon) * Math.PI / 180 - ra, la = lat * Math.PI / 180; return Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H)) * 180 / Math.PI; }
-function minsAt(ms) { const night = sunElev(ms || Date.now(), 24.6, -81.5) < -0.833; return { night, ceil: night ? MINS.nightCeil : MINS.dayCeil, vis: night ? MINS.nightVis : MINS.dayVis }; }
+function minsAt(ms) { const night = sunElev(ms || Date.now(), 24.6, -81.5) < -6;   // night starts at the end of evening civil twilight (14 CFR 1.1)
+  return { night, ceil: night ? MINS.nightCeil : MINS.dayCeil, vis: night ? MINS.nightVis : MINS.dayVis }; }
 function renderMins() {
   const mn = minsAt(), f = (id, v, st) => '<input type="number" id="' + id + '" value="' + v + '" step="' + st + '" min="0" style="width:84px;padding:6px;font-size:16px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)">';
   $('minsBox').innerHTML = '<div style="padding:6px 8px;border-radius:8px;background:var(--panel2);margin-bottom:8px"><b>AW139 single-pilot VFR minimums</b> <span class="mut">(' + (mn.night ? 'NIGHT' : 'DAY') + ' now: ceiling ' + mn.ceil.toLocaleString() + ' ft, visibility ' + mn.vis + ' mi)</span> <button class="btn" id="minsEdit" style="padding:4px 10px">Edit</button>' +
@@ -709,7 +716,7 @@ async function loadMetars() {
         prevNoGo = bad; window._wxSeen = true;
     layWx.clearLayers(); wxAll = []; window._metars = arr || [];
     (arr || []).forEach(m => { if (m.lat == null || m.lon == null) return; const cat = m.fltCat || 'U'; const mk = L.circleMarker([m.lat, m.lon], { radius: 9, color: '#fff', weight: 2, fillColor: CATCOL[cat] || CATCOL.U, fillOpacity: .95, className: wxNoGo(m) ? 'nogo' : '' }); wxAll.push(mk); mk._tt = esc(APT[m.icaoId] || m.icaoId) + ' ' + cat; relabel(mk, true, 'bottom'); mk.bindPopup('<b>' + esc(APT[m.icaoId] || m.icaoId) + '</b> ' + cat + '<br>' + esc(plainWx(m)) + '<br><span class="mut">' + esc(m.rawOb || '') + '</span>'); });
-    applyAirports();
+    applyAirports(); if (typeof drawGo === 'function') drawGo();
   } catch (e) { $('metars').innerHTML = '<span class="mut">Weather reports unavailable right now.</span>'; }
 }
 /* ---------- map areas ---------- */
@@ -859,6 +866,64 @@ function tripStats() {
     const r = j && j.routes && j.routes[0]; driveCache[key] = r ? { min: r.duration / 60, mi: r.distance / 1609.34, est: false } : est; if (me === tsSeq) draw(driveCache[key]);
   }).catch(() => { driveCache[key] = est; if (me === tsSeq) draw(est); });
 }
+/* ---- go / no-go card: worst of airport weather, forecasts, radar, lightning and darkness for the trip in the bar ----
+   Anything that could not be checked is named, and the card is never green without current airport reports. */
+let goData = null, goSeq = 0, goOpen = false;
+const goKey = () => { const [A, B] = tripAB(); return A && B ? A.n + '|' + B.n : ''; };
+function nextSun(deg, now) { const e = t => sunElev(t, 24.6, -81.5) - deg, up = e(now) > 0; for (let t = now; t < now + 86400000; t += 60000) if ((e(t) > 0) !== up) return { t, up }; return null; }
+function stationsFor(ll, nm) { return (window._metars || []).filter(m => m.lat != null).map(m => ({ m, d: dist(ll, [m.lat, m.lon]) })).filter(x => x.d <= nm).sort((a, b) => a.d - b.d); }
+const obsMin = m => m.obsTime ? (Date.now() - m.obsTime * 1000) / 60000 : Infinity;
+function ltgScan(path) {   // any lightning density drawn within 25 nm of the route; null when the image cannot be read
+  const la = path.map(p => p[0]), lo = path.map(p => p[1]), pad = .5, S = Math.min(...la) - pad, N = Math.max(...la) + pad, W0 = Math.min(...lo) - pad, E = Math.max(...lo) + pad, w = 256, h = 256;
+  const u = 'https://nowcoast.noaa.gov/geoserver/observations/lightning_detection/ows?service=WMS&version=1.1.1&request=GetMap&layers=ldn_lightning_strike_density&styles=&format=image/png&transparent=true&srs=EPSG:4326&width=' + w + '&height=' + h + '&bbox=' + [W0, S, E, N].map(x => x.toFixed(4)).join(',') + '&_t=' + Math.floor(Date.now() / 300000);
+  return new Promise(res => {
+    const im = new Image(), to = setTimeout(() => res(null), 12000); im.crossOrigin = 'anonymous'; im.onerror = () => { clearTimeout(to); res(null); };
+    im.onload = () => { clearTimeout(to); try {
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h); const px = g.getImageData(0, 0, w, h).data; let n = 0, best = 999;
+      const line = []; for (let i = 0; i <= 40; i++) line.push(pointAt(path, i / 40));
+      for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (px[(y * w + x) * 4 + 3] > 20) { n++; const p = [N - (N - S) * (y + .5) / h, W0 + (E - W0) * (x + .5) / w]; for (const q of line) { const d = dist(p, q); if (d < best) best = d; } }
+      res(n > w * h / 4 * .8 ? null : { near: best }); } catch (e) { res(null); } };
+    im.src = u;
+  });
+}
+async function loadGo() {
+  const [A, B] = tripAB(), key = goKey(), me = ++goSeq; if (!A || !B) return;
+  const path = dist(A.ll, B.ll) < .5 ? [A.ll, move(A.ll, 0, 1)] : [A.ll, B.ll], near = Object.keys(APT_LL).filter(k => Math.min(...[0, .25, .5, .75, 1].map(f => dist(APT_LL[k], pointAt(path, f)))) <= 25);
+  const [tafs, radar, ltg] = await Promise.all([near.length ? getJson(RELAY + '?taf=' + near.join(','), 12000).catch(() => null) : null, radarScanPath(path).catch(() => ({ ok: false })), ltgScan(path)]);
+  if (me !== goSeq) return; goData = { key, t: Date.now(), near, tafs: Array.isArray(tafs) && tafs.length ? tafs : null, radar, ltg }; drawGo();
+}
+function rateGo(now) {
+  const [A, B] = tripAB(), g = goData; if (!A || !B) return null;
+  const sA = stationsFor(A.ll, 30)[0], sB = stationsFor(B.ll, 30)[0], out = { A, B, wind: sB, miss: [], nogo: [], caut: [] };
+  const lv = etaNow && etaNow.min != null ? now + etaNow.min * 60000 : now + dist(A.ll, B.ll) / CONFIG.cruiseKt * 3600000; out.arr = lv;
+  const fresh = x => x && obsMin(x.m) <= 90;
+  if (!g || g.key !== goKey()) { out.level = 'WAIT'; return out; }
+  const mets = (window._metars || []).filter(m => (g.near.indexOf(m.icaoId) >= 0 || (sA && sA.m === m) || (sB && sB.m === m)) && obsMin(m) <= 90);
+  const v = verdict([], mets, g.tafs || [], g.radar, []); out.nogo = v.nogo.slice(); out.caut = v.caut.slice();
+  mets.forEach(m => { const c = cautionOf(m); if (c && !wxNoGo(m)) out.caut.push((APT[m.icaoId] || m.icaoId) + ': ' + c); });
+  if (fresh(sB) && !wxNoGo(sB.m)) { const late = wxNoGo(Object.assign({}, sB.m, { timeFrom: lv / 1000 })); if (late) out.nogo.push('landing after dark, below night minimums: ' + late); }
+  if (g.ltg) { if (g.ltg.near <= 10) out.nogo.push('lightning within 10 nm of the route'); else if (g.ltg.near <= 25) out.caut.push('lightning within 25 nm of the route'); }
+  if (!minsAt(now).night && minsAt(lv).night) out.caut.push('landing after dark, night minimums apply');
+  const rv = window._routeV; if (rv && rv.key === g.key && now - rv.t < 600000) { out.nogo.push(...rv.v.nogo); out.caut.push(...rv.v.caut); }
+  const okRadar = g.radar && g.radar.ok; if (!okRadar) out.miss.push('radar'); if (!g.ltg) out.miss.push('lightning'); if (!g.tafs) out.miss.push('airport forecasts');
+  const u = a => a.filter((x, i) => a.indexOf(x) === i); out.nogo = u(out.nogo); out.caut = u(out.caut);
+  const blind = !fresh(sA) || !fresh(sB) || now - g.t > 15 * 60000; if (!fresh(sA)) out.miss.push('current weather near takeoff'); if (!fresh(sB)) out.miss.push('current weather near landing');
+  out.level = out.nogo.length ? 'NOGO' : blind ? 'NONE' : out.caut.length || !g.tafs || (!okRadar && !g.ltg) ? 'CAUTION' : 'GO';
+  return out;
+}
+function drawGo() {
+  const el = $('goCard'), now = Date.now(); if (!el) return; if (goKey() && goData && goData.key !== goKey() && goSeq && !drawGo.busy) { drawGo.busy = true; loadGo().finally(() => { drawGo.busy = false; }); }
+  const r = rateGo(now); if (!r) return; const word = { NOGO: 'NO GO', CAUTION: 'CAUTION', GO: 'GO', NONE: 'NOT RATED', WAIT: 'CHECKING' }[r.level];
+  const sun = nextSun(-6, now), set = nextSun(-.833, now), w = r.wind && r.wind.m, cd = t => hmin((t - now) / 60000);
+  const sunTx = sun ? (sun.up ? (set && set.up ? 'Sunset ' + hm(set.t) + ', ' : '') + 'night in ' + cd(sun.t) + ' (' + hm(sun.t) + ')' : 'NIGHT, day in ' + cd(sun.t) + ' (' + hm(sun.t) + ')') : '';
+  const windTx = w && w.wspd != null ? 'Landing wind ' + (w.wspd === 0 ? 'calm' : (typeof w.wdir === 'number' ? String(w.wdir).padStart(3, '0') + '\u00b0' : 'variable') + ' at ' + w.wspd + (w.wgst ? ' gusting ' + w.wgst : '') + ' kt') + ' (' + w.icaoId + ', ' + r.wind.d.toFixed(0) + ' nm away, ' + (isFinite(obsMin(w)) ? Math.max(0, Math.round(obsMin(w))) + ' min ago' : 'time unknown') + ')' : 'Landing wind: no report nearby';
+  const why = r.nogo.concat(r.caut), first = why[0] || (r.level === 'GO' ? 'weather meets minimums' : '');
+  el.className = r.level; el.innerHTML = '<span class="lv">' + word + '</span>' + (first && !goOpen ? '<span class="it">' + esc(first) + (why.length > 1 ? ' +' + (why.length - 1) + ' more' : '') + '</span>' : '') + '<span class="it">' + esc(sunTx) + '</span><span class="it">' + esc(windTx) + '</span>' +
+    (r.miss.length ? '<span class="it">Not checked: ' + esc(r.miss.join(', ')) + '</span>' : '') +
+    (goOpen ? '<span class="why">' + (why.map(x => '&bull; ' + esc(x)).join('<br>') || 'No weather problems found.') + '<br>Uses airport reports and forecasts, radar and lightning. Does not cover TFRs, the aircraft or the crew. Advisory only: the pilot in command decides.</span>' : '');
+  const p = $('goPill'); if (p) { p.className = 'btn ' + r.level; p.textContent = word; }
+}
+$('goCard').onclick = () => { goOpen = !goOpen; drawGo(); };
 /* ---- live ETA: the chosen helicopter to the LANDING point in the trip bar ---- */
 let etaPick = (function () { try { return localStorage.getItem('opsmapEtaAc') || ''; } catch (e) { return ''; } })(), etaNow = null;
 function liveEta(now) {
@@ -1020,7 +1085,7 @@ async function tripGo(refresh, mode) {
   tripLine.setStyle({ color: v.level === 'GO' ? '#00c853' : v.level === 'CAUTION' ? '#ffd600' : '#ff1744', weight: 5, dashArray: null });
   const rb = $('routeBar'); rb.style.cssText = 'display:block;text-align:center;font-weight:900;font-size:20px;padding:8px;background:' + st[1] + ';color:' + st[2]; rb.className = st[3]; rb.textContent = label.toUpperCase() + ' ' + A.n + ' TO ' + B.n + ': ' + st[0];
   if (lastLevel && lastLevel !== v.level && v.level === 'NOGO' && lastMode === mode) { toast('BAD WEATHER - NO GO on route', true, 'yelp'); } else if (lastLevel && lastLevel !== v.level) toast('Route weather now: ' + st[0], v.level !== 'GO');
-  lastLevel = v.level; lastMode = mode;
+  lastLevel = v.level; lastMode = mode; window._routeV = { key: A.n + '|' + B.n, t: Date.now(), v }; drawGo();
   h = big + h + why;
   h += '<div style="margin-top:6px"><b>Forecast along the route</b> <span class="mut">(general model, next hours)</span></div>';
   fc.forEach((r, i) => {
@@ -1233,6 +1298,7 @@ $('msnDrive').onclick = () => { const p = $('drivePane'); p.style.display = p.st
 $('driveSave').onclick = () => { const v = $('driveUrl').value.trim(); if (v && !/^https:\/\/script\.google\.com\//.test(v)) { $('driveMsg').textContent = 'That is not a Google Apps Script address.'; return; } try { v ? localStorage.setItem('opsmapDriveUrl', v) : localStorage.removeItem('opsmapDriveUrl'); } catch (e) {} $('driveMsg').textContent = v ? 'Saved. Drive log is ON.' : 'Removed. Drive log is off.'; driveFlush(); };
 $('driveTest').onclick = () => { if (!driveUrl()) { $('driveMsg').textContent = 'Save the address first.'; return; } driveLog({ type: 'test', time: iso(Date.now()), note: 'Test row from Flight Weather Tracker' }); driveFlush(); $('driveMsg').textContent = 'Test row sent. Check the "test" tab in your Google Sheet.'; };
 setInterval(drawMissions, 1000); drawMissions(); setInterval(drawEta, 1000); drawEta();
+loadGo(); setInterval(loadGo, 5 * 60000); setInterval(drawGo, 15000);
 loadWeatherMaps(); startRadarLoop(); loadMetars(); poll(); loadTraffic();
 setInterval(poll, CONFIG.pollMs);
 setInterval(render, 1000);
@@ -1280,9 +1346,10 @@ function setFull(on) {
   try { if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
   setTimeout(() => map.invalidateSize(), 150);
 }
-const mb = document.createElement('div'); mb.id = 'mapBtns'; mb.innerHTML = '<button class="btn" id="infoBtn">Show info</button><button class="btn" id="allBtn2">All aircraft</button><button class="btn" id="cleanBtn2">Clean map</button>'; document.body.appendChild(mb);
+const mb = document.createElement('div'); mb.id = 'mapBtns'; mb.innerHTML = '<button class="btn" id="infoBtn">Show info</button><button class="btn" id="allBtn2">All aircraft</button><button class="btn" id="cleanBtn2">Clean map</button><button class="btn" id="goPill">...</button>'; document.body.appendChild(mb);
 $('infoBtn').onclick = () => { const on = document.body.classList.toggle('info'); $('infoBtn').textContent = on ? 'Hide info' : 'Show info'; if (!on) togglePanel(false); };
 function showAll() { const pts = FLEET.map(f => curPos(AC[f.tail], Date.now())).filter(Boolean); if (!pts.length) { toast('No aircraft position received yet', false); return; } if (pts.length === 1) map.setView(pts[0], 10); else map.fitBounds(pts, { padding: [70, 70], maxZoom: 12 }); }
+$('goPill').onclick = () => { goOpen = true; drawGo(); if (!document.body.classList.contains('info')) $('infoBtn').click(); }; drawGo();
 $('allBtn').onclick = showAll; $('allBtn2').onclick = showAll;
 $('cleanBtn').onclick = () => { setClean(!clean); $('cleanBtn2').textContent = clean ? 'Show places' : 'Clean map'; }; $('cleanBtn2').onclick = () => { setClean(!clean); $('cleanBtn2').textContent = clean ? 'Show places' : 'Clean map'; };
 if (clean) { setClean(true); $('cleanBtn2').textContent = 'Show places'; }
