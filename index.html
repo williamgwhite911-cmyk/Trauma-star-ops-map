@@ -125,6 +125,11 @@ body.full #mapBtns{display:flex}body.full.info #mapBtns{bottom:92px}
 .hlabel.old{color:#ffd27a;border-color:#ffb14a}
 @keyframes redflash{0%,100%{background:#ff1744;color:#fff}50%{background:#5a0010;color:#ffb3bd}}
 @keyframes redfill{0%,100%{fill:#ff1744;stroke:#fff}50%{fill:#5a0010;stroke:#ff1744}}
+#altPane{display:none;position:fixed;right:10px;bottom:10px;width:min(560px,calc(100vw - 20px));max-height:min(74vh,700px);overflow:auto;z-index:1900;background:var(--panel);border:2px solid #5aa9e6;border-radius:14px;padding:10px 12px;box-shadow:0 10px 34px #000b}#altPane.open{display:block}
+#altPane h2{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:16px}#altPane select{width:100%;font-size:16px;padding:8px;min-height:44px}
+#altNow{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap;margin:8px 0 2px}#altNow b{font-size:30px;line-height:1.1}
+#altSvg{display:block;width:100%;height:210px;touch-action:pan-y}#altSvg text{fill:#a9bccd;font-size:12px}#altTip{min-height:20px;font-size:14px;font-weight:700}
+#altList{margin:6px 0 0;padding:0;list-style:none;font-size:15px;line-height:1.4}#altList li{padding:6px 0;border-top:1px solid var(--line);display:flex;gap:10px}#altList time{flex:0 0 72px;color:#a9bccd}
 #tdDlg{display:none;position:fixed;inset:0;z-index:2100;background:#000a;padding:10px;overflow:auto}#tdDlg.open{display:block}
 #tdDlg .card{max-width:620px;margin:0 auto}#tdDlg .big{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}#tdDlg .big .btn{flex:1 1 130px;min-height:52px;font-size:17px;font-weight:800;border-width:2px}
 #tdDlg .btn.on{background:#eaf3fb;color:#0b1a26;border-color:#fff}#tdDlg .btn[data-r=weather].on{background:#d50032;color:#fff;border-color:#fff}
@@ -169,6 +174,7 @@ body.full #mapBtns{display:flex}body.full.info #mapBtns{bottom:92px}
   <a class="btn dispatch-only" id="lnkAdsbx" target="_blank" rel="noopener" style="text-decoration:none" href="https://globe.adsbexchange.com/">ADS-B Exchange</a>
   <button class="btn dispatch-only" id="btnSet">Settings</button>
   <button class="btn" id="tgMode">Crew view</button>
+  <button class="btn" id="altBtn">Altitude</button>
   <button class="btn" id="tdBtn" style="border-color:#ff6b81">Turn down flight</button>
  </header>
  <div id="banner"></div><div id="nogoBar"></div><div id="routeBar" style="display:none"></div>
@@ -179,6 +185,9 @@ body.full #mapBtns{display:flex}body.full.info #mapBtns{bottom:92px}
  <label class="row" style="margin:6px 0"><input type="checkbox" id="nmBases"> Trauma Star North and South bases</label>
  <label class="row" style="margin:6px 0"><input type="checkbox" id="nmReasons"> Why an area is restricted (TFRs and military areas)</label>
 </div></div>
+<div id="altPane" role="region" aria-label="Altitude"><h2>Altitude <span class="sp"></span><button class="btn" id="altCsv">Download CSV</button><button class="btn" id="altClose">Close</button></h2>
+ <select id="altSel" aria-label="Flight"></select><div id="altNow"></div><svg id="altSvg" role="img" aria-label="Altitude over time"></svg><div id="altTip"></div><ul id="altList"></ul>
+ <div class="mut" style="font-size:12px;margin-top:6px">Altitude comes from the transponder (pressure altitude), so it can differ from the cockpit altimeter by a few hundred feet. Flights are recorded on this device while the app is open, and the last 30 are kept.</div></div>
 <div id="tdDlg"><div class="card">
  <h2>Turn down flight <span class="sp"></span><button class="btn" id="tdClose" style="font-size:16px;padding:8px 14px">Close</button></h2>
  <div id="tdLock"><div style="margin:8px 0">Enter the crew code. This device will remember it.</div><input id="tdCode" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Crew code"><div class="big" style="margin-top:8px"><button class="btn" id="tdCodeOk">Open</button></div></div>
@@ -1244,6 +1253,64 @@ function missionUpdate(f, k, p) {
   }
   if (dirty || now - (S.saved || 0) > 15000) { S.saved = now; sv('opsmapMsn2', msnState); }
 }
+/* ---------- altitude record: one track per flight leg, a live chart, and a written climb / level / descent readout ---------- */
+let altLive = ld('opsmapAltLive', {}), altLog = ld('opsmapAltLog', []), altPick = '', altSaved = 0;
+const ALT_GAP = 90000;   // longer than this between positions is shown as no signal, never as a straight line
+function altTrack(f) {   // points are [time, altitude ft, lat, lon]
+  const L = (msnState[f.tail] || {}).leg, fx = AC[f.tail].fix; let T = altLive[f.tail], ch = false;
+  if (T && (!L || T.start !== L.start)) { const st = (msnState[f.tail] || {}).stop; delete altLive[f.tail]; if (T.pts.length > 2) { T.to = st ? st.place : 'landing not confirmed'; T.end = T.pts[T.pts.length - 1][0]; altLog.unshift(T); altLog = altLog.slice(0, 30); sv('opsmapAltLog', altLog); } T = null; ch = true; }
+  if (L && !T) { T = altLive[f.tail] = { id: f.tail + '-' + L.start, tail: f.tail, start: L.start, from: L.from, pts: [] }; ch = true; }
+  if (T && fx && fx.alt != null && !fx.ground && fx.t > T.start - 60000) { const l = T.pts[T.pts.length - 1]; if (!l || fx.t - l[0] >= 8000) { T.pts.push([fx.t, Math.round(fx.alt), +fx.lat.toFixed(3), +fx.lon.toFixed(3)]); if (T.pts.length > 2500) T.pts.shift(); } }
+  if (ch || Date.now() - altSaved > 15000) { altSaved = Date.now(); sv('opsmapAltLive', altLive); }
+}
+function altRuns(pts) { const r = []; pts.forEach((p, i) => { if (!i || p[0] - pts[i - 1][0] > ALT_GAP) r.push([]); r[r.length - 1].push(p); }); return r; }
+function altSimplify(p, tol) {   // keeps the points where the climb or descent really changes
+  if (p.length < 3) return p.map((x, i) => i); const keep = new Set([0, p.length - 1]), go = (a, b) => { let m = 0, k = -1; for (let i = a + 1; i < b; i++) { const y = p[a][1] + (p[b][1] - p[a][1]) * (p[i][0] - p[a][0]) / (p[b][0] - p[a][0] || 1), d = Math.abs(p[i][1] - y); if (d > m) { m = d; k = i; } } if (m > tol) { keep.add(k); go(a, k); go(k, b); } };
+  go(0, p.length - 1); return Array.from(keep).sort((a, b) => a - b);
+}
+function altPhases(pts) {
+  const out = []; altRuns(pts).forEach((r, ri, all) => {
+    if (ri) { const a = all[ri - 1][all[ri - 1].length - 1], b = r[0]; out.push({ k: 'gap', a, b }); }
+    const v = altSimplify(r, 150), seg = [];
+    for (let i = 1; i < v.length; i++) { const a = r[v[i - 1]], b = r[v[i]], d = b[1] - a[1], min = (b[0] - a[0]) / 60000, k = Math.abs(d) < 200 || Math.abs(d / (min || 1)) < 100 ? 'level' : d > 0 ? 'climb' : 'descent', l = seg[seg.length - 1]; if (l && l.k === k) l.j = v[i]; else seg.push({ k, i: v[i - 1], j: v[i] }); }
+    seg.forEach(x => { const q = r.slice(x.i, x.j + 1); out.push({ k: x.k, a: r[x.i], b: r[x.j], avg: q.reduce((t, y) => t + y[1], 0) / q.length }); });
+  }); return out;
+}
+function altWhere(p) { const n = nearestPlace([p[2], p[3]], 40); if (!n) return ''; const s = n.n.replace(/^Florida Keys /, '').replace(/ International$/, ' airport').replace(/^Trauma Star South base \(LKMC helipad\)$/, 'LKMC helipad').replace(/ \(.*\)$/, ''); return n.d < 2 ? 'at ' + s : Math.round(n.d) + ' nm from ' + s; }
+const ft = n => (Math.round(n / 50) * 50).toLocaleString() + ' ft', altDur = ms => ms < 60000 ? 'under a minute' : hmin(ms / 60000);
+function altLines(T) {
+  let up = false; return altPhases(T.pts).map(x => { const w = altWhere(x.a), t = altDur(x.b[0] - x.a[0]), d = x.b[1] - x.a[1]; let m;
+    if (x.k === 'gap') m = 'No signal for ' + t + '. Altitude went from ' + ft(x.a[1]) + ' to ' + ft(x.b[1]) + ' in that time.';
+    else if (x.k === 'level') m = 'Level at about ' + ft(x.avg) + ' for ' + t;
+    else if (x.k === 'climb') { m = 'Climbed ' + (up ? 'another ' : '') + ft(d) + ', up to ' + ft(x.b[1]) + ', in ' + t; up = true; }
+    else m = 'Descended ' + ft(-d) + ', down to ' + ft(x.b[1]) + ', in ' + t;
+    return { t: x.a[0], m, w }; });
+}
+const altAll = () => FLEET.map(f => altLive[f.tail]).filter(T => T && T.pts.length).concat(altLog);
+let altKey = '', altGeo = null;
+function drawAlt() {
+  if (!$('altPane').classList.contains('open')) return; const all = altAll(), sel = $('altSel'), nm = T => FLEET.find(f => f.tail === T.tail) || { name: T.tail, color: '#5aa9e6' };
+  if (!all.some(T => T.id === altPick)) altPick = all.length ? all[0].id : ''; const T = all.find(x => x.id === altPick);
+  const opts = all.map(x => '<option value="' + esc(x.id) + '"' + (x === T ? ' selected' : '') + '>' + esc((x.end ? '' : 'LIVE: ') + nm(x).name + ', ' + (x.end ? new Date(x.start).toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' : '') + hm(x.start) + ' from ' + (x.from || 'unknown') + (x.end ? ' to ' + x.to : '')) + '</option>').join('') || '<option>No flights recorded yet</option>';
+  if (sel.dataset.h !== opts) { sel.dataset.h = opts; sel.innerHTML = opts; }
+  if (!T) { $('altNow').innerHTML = '<span class="mut">The chart starts by itself when a helicopter takes off.</span>'; $('altSvg').style.display = 'none'; $('altList').innerHTML = ''; altKey = ''; return; }
+  $('altSvg').style.display = 'block'; const P = T.pts, z = P[P.length - 1], fx = AC[T.tail].fix, top = Math.max(...P.map(p => p[1])), age = (Date.now() - z[0]) / 1000;
+  const back = P.filter(p => p[0] >= z[0] - 45000)[0], rate = z[0] > back[0] ? (z[1] - back[1]) / ((z[0] - back[0]) / 60000) : 0;
+  $('altNow').innerHTML = T.end ? '<b>' + ft(top) + '</b><span>highest</span><span class="mut">' + hmin((T.end - T.start) / 60000) + ' in the air</span>' : '<b>' + z[1].toLocaleString() + ' ft</b><span>' + (age > 90 ? 'last heard ' + fmtAge(age) + ' ago' : rate > 200 ? '&#9650; climbing ' + (Math.round(rate / 50) * 50).toLocaleString() + ' ft/min' : rate < -200 ? '&#9660; descending ' + (Math.round(-rate / 50) * 50).toLocaleString() + ' ft/min' : 'level') + '</span><span class="mut">highest ' + ft(top) + '</span>';
+  const W = $('altSvg').clientWidth || 500, H = 210, key = T.id + P.length + '|' + z[0] + '|' + W + (T.end || ''); if (key === altKey) return; altKey = key;
+  const l = 52, r = 14, t = 12, b = 24, t0 = P[0][0], t1 = Math.max(z[0], t0 + 300000), step = top > 6000 ? 2000 : top > 2500 ? 1000 : 500, yM = Math.max(1000, Math.ceil((top + 100) / step) * step), X = v => l + (v - t0) / (t1 - t0) * (W - l - r), Y = v => H - b - Math.max(0, v) / yM * (H - t - b);
+  let g = ''; for (let v = 0; v <= yM; v += step) g += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#24435c"/><text x="' + (l - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + v.toLocaleString() + '</text>';
+  const n = W < 420 ? 2 : 3; for (let i = 0; i <= n; i++) { const v = t0 + (t1 - t0) * i / n; g += '<text x="' + X(v) + '" y="' + (H - 6) + '" text-anchor="' + (i === 0 ? 'start' : i === n ? 'end' : 'middle') + '">' + esc(hm(v)) + '</text>'; }
+  const runs = altRuns(P), c = nm(T).color; runs.forEach((q, i) => { g += '<polyline fill="none" stroke="' + c + '" stroke-width="2" stroke-linejoin="round" points="' + q.map(p => X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(' ') + '"/>'; if (i) { const a = runs[i - 1][runs[i - 1].length - 1], d = q[0]; g += '<line x1="' + X(a[0]) + '" y1="' + Y(a[1]) + '" x2="' + X(d[0]) + '" y2="' + Y(d[1]) + '" stroke="#7d93a6" stroke-width="1.5" stroke-dasharray="3 5"/>'; if (X(d[0]) - X(a[0]) > 60) g += '<text x="' + (X(a[0]) + X(d[0])) / 2 + '" y="' + (Math.min(Y(a[1]), Y(d[1])) - 8) + '" text-anchor="middle">no signal</text>'; } });
+  g += '<circle cx="' + X(z[0]) + '" cy="' + Y(z[1]) + '" r="5" fill="' + c + '" stroke="#0d1f2e" stroke-width="2"/><g id="altX"></g>'; $('altSvg').setAttribute('viewBox', '0 0 ' + W + ' ' + H); $('altSvg').innerHTML = g; altGeo = { T, X, Y, H, t, b, W };
+  const lines = altLines(T); if (!T.end) lines.reverse(); $('altList').innerHTML = lines.map(x => '<li><time>' + esc(hm(x.t)) + '</time><span><b>' + esc(x.m) + '</b>' + (x.w ? '<br><span class="mut">Started ' + esc(x.w) + '</span>' : '') + '</span></li>').join('') || '<li><span class="mut">Building the readout</span></li>';
+}
+$('altSvg').onpointermove = $('altSvg').onpointerdown = e => { if (!altGeo) return; const G = altGeo, x = (e.clientX - $('altSvg').getBoundingClientRect().left) * G.W / $('altSvg').getBoundingClientRect().width, p = G.T.pts.reduce((a, q) => Math.abs(G.X(q[0]) - x) < Math.abs(G.X(a[0]) - x) ? q : a); const k = $('altX'); if (k) k.innerHTML = '<line x1="' + G.X(p[0]) + '" x2="' + G.X(p[0]) + '" y1="' + G.t + '" y2="' + (G.H - G.b) + '" stroke="#cfe3f3"/><circle cx="' + G.X(p[0]) + '" cy="' + G.Y(p[1]) + '" r="5" fill="#fff"/>'; $('altTip').textContent = hm(p[0]) + ': ' + p[1].toLocaleString() + ' ft, ' + altWhere(p); };
+$('altSvg').onpointerleave = () => { const k = $('altX'); if (k) k.innerHTML = ''; $('altTip').textContent = ''; };
+function altOpen() { const on = $('altPane').classList.toggle('open'); altKey = ''; $('altTip').textContent = ''; if (on) { altPick = ''; drawAlt(); } }
+$('altBtn').onclick = altOpen; $('altClose').onclick = altOpen; $('altSel').onchange = e => { altPick = e.target.value; altKey = ''; $('altTip').textContent = ''; drawAlt(); };
+$('altCsv').onclick = () => { const T = altAll().find(x => x.id === altPick); if (!T) return; const q = v => '"' + String(v).replace(/"/g, '""') + '"', L = [['Time', 'Altitude ft', 'Latitude', 'Longitude']].concat(T.pts.map(p => [new Date(p[0]).toLocaleString(), p[1], p[2], p[3]]), [[]], [['Readout']], altLines(T).map(x => [hm(x.t), x.m, x.w ? 'started ' + x.w : ''])); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([L.map(x => x.map(q).join(',')).join('\r\n')], { type: 'text/csv' })); a.download = 'altitude-' + T.tail + '-' + new Date(T.start).toISOString().slice(0, 16).replace(':', '') + '.csv'; document.body.appendChild(a); a.click(); a.remove(); };
+setInterval(() => { FLEET.forEach(altTrack); drawAlt(); }, 2000);
 let olKey = '', olAt = 0;
 async function loadOutlook() {
   const pts = tripPoints(), A = pts[+$('tpFrom').value], B = pts[+$('tpTo').value]; if (!A || !B) return;
@@ -1373,7 +1440,7 @@ function setFull(on) {
   try { if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
   setTimeout(() => map.invalidateSize(), 150);
 }
-const mb = document.createElement('div'); mb.id = 'mapBtns'; mb.innerHTML = '<button class="btn" id="infoBtn">Show info</button><button class="btn" id="allBtn2">All aircraft</button><button class="btn" id="cleanBtn2">Clean map</button><button class="btn" id="goPill">...</button><button class="btn" id="tdBtn2">Turn down</button>'; document.body.appendChild(mb);
+const mb = document.createElement('div'); mb.id = 'mapBtns'; mb.innerHTML = '<button class="btn" id="infoBtn">Show info</button><button class="btn" id="allBtn2">All aircraft</button><button class="btn" id="cleanBtn2">Clean map</button><button class="btn" id="goPill">...</button><button class="btn" id="altBtn2">Altitude</button><button class="btn" id="tdBtn2">Turn down</button>'; document.body.appendChild(mb);
 $('infoBtn').onclick = () => { const on = document.body.classList.toggle('info'); $('infoBtn').textContent = on ? 'Hide info' : 'Show info'; if (!on) togglePanel(false); };
 function showAll() { const pts = FLEET.map(f => curPos(AC[f.tail], Date.now())).filter(Boolean); if (!pts.length) { toast('No aircraft position received yet', false); return; } if (pts.length === 1) map.setView(pts[0], 10); else map.fitBounds(pts, { padding: [70, 70], maxZoom: 12 }); }
 $('goPill').onclick = () => { goOpen = true; drawGo(); if (!document.body.classList.contains('info')) $('infoBtn').click(); }; drawGo();
@@ -1418,7 +1485,7 @@ async function tdLoad() {
   return true;
 }
 function tdOpen() { tdPick = {}; tdTail = ''; tdSay(''); $('tdDlg').classList.add('open'); tdForm(); if (tdCode()) tdFlush().catch(() => {}).then(tdLoad); }
-$('tdBtn').onclick = tdOpen; $('tdBtn2').onclick = tdOpen; $('tdClose').onclick = () => $('tdDlg').classList.remove('open'); $('tdRef').onclick = tdLoad;
+$('altBtn2').onclick = altOpen; $('tdBtn').onclick = tdOpen; $('tdBtn2').onclick = tdOpen; $('tdClose').onclick = () => $('tdDlg').classList.remove('open'); $('tdRef').onclick = tdLoad;
 $('tdCodeOk').onclick = async () => { const c = $('tdCode').value.trim().toLowerCase().replace(/\s+/g, ''); if (!c) return; try { localStorage.setItem('opsmapTdCode', c); } catch (e) {} tdSay('Checking'); if (await tdLoad()) { tdSay(''); tdForm(); } else if (tdCode()) { try { localStorage.removeItem('opsmapTdCode'); } catch (e) {} tdSay('No connection. Try again.', true); } };
 $('tdCode').onkeydown = e => { if (e.key === 'Enter') $('tdCodeOk').click(); };
 $('tdSend').onclick = async () => {
@@ -1438,7 +1505,10 @@ $('tdCsv').onclick = () => {
 $('allBtn').onclick = showAll; $('allBtn2').onclick = showAll;
 $('cleanBtn').onclick = () => { setClean(!clean); $('cleanBtn2').textContent = clean ? 'Show places' : 'Clean map'; }; $('cleanBtn2').onclick = () => { setClean(!clean); $('cleanBtn2').textContent = clean ? 'Show places' : 'Clean map'; };
 if (clean) { setClean(true); $('cleanBtn2').textContent = 'Show places'; }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { poll(); loadTraffic(); } });   // refresh at once when the screen is reopened
+/* keep the phone awake while the app is showing: a locked or hidden phone stops all updates */
+let wake = null; async function stayAwake() { if (document.hidden || wake || !navigator.wakeLock) return; try { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } catch (e) { wake = null; } }
+stayAwake(); document.addEventListener('pointerdown', stayAwake);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { stayAwake(); poll(); loadTraffic(); loadMetars(); } });   // refresh at once when the screen is reopened
 $('fsBtn').onclick = () => setFull(true);
 fsExit.onclick = () => setFull(false);
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('full')) setFull(false); });
