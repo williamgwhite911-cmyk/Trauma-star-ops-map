@@ -125,6 +125,14 @@ body.full #mapBtns{display:flex}body.full.info #mapBtns{bottom:92px}
 .hlabel.old{color:#ffd27a;border-color:#ffb14a}
 @keyframes redflash{0%,100%{background:#ff1744;color:#fff}50%{background:#5a0010;color:#ffb3bd}}
 @keyframes redfill{0%,100%{fill:#ff1744;stroke:#fff}50%{fill:#5a0010;stroke:#ff1744}}
+#tdDlg{display:none;position:fixed;inset:0;z-index:2100;background:#000a;padding:10px;overflow:auto}#tdDlg.open{display:block}
+#tdDlg .card{max-width:620px;margin:0 auto}#tdDlg .big{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}#tdDlg .big .btn{flex:1 1 130px;min-height:52px;font-size:17px;font-weight:800;border-width:2px}
+#tdDlg .btn.on{background:#eaf3fb;color:#0b1a26;border-color:#fff}#tdDlg .btn[data-r=weather].on{background:#d50032;color:#fff;border-color:#fff}
+#tdSend{width:100%;min-height:56px;font-size:20px;font-weight:900;background:#00c853;color:#04210f}#tdSend:disabled{background:#4b5f70;color:#cfdbe5}
+#tdDlg h3{font-size:14px;margin:0;color:#cfe3f3}#tdCode{width:100%;padding:12px;font-size:18px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
+.tdRow{border-left:6px solid #7d93a6;background:var(--panel2);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:14px;line-height:1.45}.tdRow.weather{border-color:#ff3b57}.tdRow.void{opacity:.5;text-decoration:line-through}
+.tdSnap{background:#d50032;color:#fff;border-radius:8px;padding:8px 10px;margin-top:6px;font-weight:700}.tdSnap.calm{background:#16324a}
+#tdMsg{min-height:22px;font-size:15px;font-weight:700;margin-top:8px}
 .stamp{display:inline-block;background:#fff176;color:#1a1400;font-weight:900;border-radius:6px;padding:2px 8px;margin:2px 0;line-height:1.35}.stamp.old{background:#ffb74d}
 #goCard .proof{flex:1 1 100%;font-size:15px;font-weight:800;line-height:1.45}#goCard .proof .stamp{font-size:16px}
 #mapBtns #goPill small{display:block;margin-top:2px;padding:1px 6px;border-radius:5px;background:#fff176;color:#1a1400;font-size:12px;font-weight:900;white-space:nowrap}
@@ -161,6 +169,7 @@ body.full #mapBtns{display:flex}body.full.info #mapBtns{bottom:92px}
   <a class="btn dispatch-only" id="lnkAdsbx" target="_blank" rel="noopener" style="text-decoration:none" href="https://globe.adsbexchange.com/">ADS-B Exchange</a>
   <button class="btn dispatch-only" id="btnSet">Settings</button>
   <button class="btn" id="tgMode">Crew view</button>
+  <button class="btn" id="tdBtn" style="border-color:#ff6b81">Turn down flight</button>
  </header>
  <div id="banner"></div><div id="nogoBar"></div><div id="routeBar" style="display:none"></div>
 <div id="namesDlg" class="dlg"><div class="card" style="margin:0"><h2>Names on the map <span class="sp"></span><button class="btn" id="nmClose" style="font-size:16px;padding:8px 14px">Close</button></h2>
@@ -169,6 +178,15 @@ body.full #mapBtns{display:flex}body.full.info #mapBtns{bottom:92px}
  <div class="row" style="margin:6px 0"><span style="font-size:18px">Scene helispots</span><span class="sp"></span><select id="nmHeli" style="font-size:18px;padding:8px"><option value="trip">Trip only</option><option value="all">All helispots</option><option value="off">None</option></select></div>
  <label class="row" style="margin:6px 0"><input type="checkbox" id="nmBases"> Trauma Star North and South bases</label>
  <label class="row" style="margin:6px 0"><input type="checkbox" id="nmReasons"> Why an area is restricted (TFRs and military areas)</label>
+</div></div>
+<div id="tdDlg"><div class="card">
+ <h2>Turn down flight <span class="sp"></span><button class="btn" id="tdClose" style="font-size:16px;padding:8px 14px">Close</button></h2>
+ <div id="tdLock"><div style="margin:8px 0">Enter the crew code. This device will remember it.</div><input id="tdCode" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Crew code"><div class="big" style="margin-top:8px"><button class="btn" id="tdCodeOk">Open</button></div></div>
+ <div id="tdForm" style="display:none"><h3>Aircraft</h3><div class="big" id="tdTails"></div><h3>Reason (tap all that apply)</h3><div class="big" id="tdReasons"></div>
+  <div style="font-size:14px;margin-bottom:8px">Trip: <b id="tdTrip"></b></div><div id="tdPrev"></div><button class="btn" id="tdSend" style="margin-top:10px">Send</button>
+  <div class="mut" style="font-size:12px;margin-top:6px">Saves the aircraft, trip, time, reason and the airport reports. No crew names are saved.</div></div>
+ <div id="tdMsg" role="status"></div>
+ <div id="tdLog" style="display:none"><div class="row" style="flex-wrap:wrap"><h2 style="margin:0">Turn-down log</h2><span class="sp"></span><button class="btn" id="tdRef">Refresh</button><button class="btn" id="tdCsv">Download CSV</button></div><div id="tdList" class="mut"></div></div>
 </div></div>
 <div id="areaDlg">
    <div class="card" id="areaCard" style="margin:0"><h2>Map details <span class="sp"></span><button class="btn" id="areaClose" style="font-size:16px;padding:8px 14px">Close</button></h2>
@@ -1355,10 +1373,68 @@ function setFull(on) {
   try { if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
   setTimeout(() => map.invalidateSize(), 150);
 }
-const mb = document.createElement('div'); mb.id = 'mapBtns'; mb.innerHTML = '<button class="btn" id="infoBtn">Show info</button><button class="btn" id="allBtn2">All aircraft</button><button class="btn" id="cleanBtn2">Clean map</button><button class="btn" id="goPill">...</button>'; document.body.appendChild(mb);
+const mb = document.createElement('div'); mb.id = 'mapBtns'; mb.innerHTML = '<button class="btn" id="infoBtn">Show info</button><button class="btn" id="allBtn2">All aircraft</button><button class="btn" id="cleanBtn2">Clean map</button><button class="btn" id="goPill">...</button><button class="btn" id="tdBtn2">Turn down</button>'; document.body.appendChild(mb);
 $('infoBtn').onclick = () => { const on = document.body.classList.toggle('info'); $('infoBtn').textContent = on ? 'Hide info' : 'Show info'; if (!on) togglePanel(false); };
 function showAll() { const pts = FLEET.map(f => curPos(AC[f.tail], Date.now())).filter(Boolean); if (!pts.length) { toast('No aircraft position received yet', false); return; } if (pts.length === 1) map.setView(pts[0], 10); else map.fitBounds(pts, { padding: [70, 70], maxZoom: 12 }); }
 $('goPill').onclick = () => { goOpen = true; drawGo(); if (!document.body.classList.contains('info')) $('infoBtn').click(); }; drawGo();
+/* ---- turn-down log: shared across every device, one entry per aircraft and trip, with the airport reports saved beside it ---- */
+const TD_URL = 'https://rlsbxdksztwezncpbdgu.supabase.co/functions/v1/turndown', TD_R = { weather: 'Weather', crew_rest: 'Crew rest', maintenance: 'Maintenance', no_pilot: 'No pilot', no_nurse: 'No nurse' };
+let tdTail = '', tdPick = {}, tdRows = [], tdQ = ld('opsmapTdQ', []), tdBusy = false;
+const tdCode = () => { try { return localStorage.getItem('opsmapTdCode') || ''; } catch (e) { return ''; } };
+const tdSay = (m, bad) => { $('tdMsg').textContent = m; $('tdMsg').style.color = bad ? '#ff8a9a' : '#4ade80'; };
+async function tdCall(o) {   // throws with .st = http status, or 0 when there is no connection
+  let r; try { r = await fetch(TD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ code: tdCode() }, o)) }); } catch (e) { throw Object.assign(new Error('offline'), { st: 0 }); }
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'error'), { st: r.status }); return j;
+}
+const tdUuid = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join(''); return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-'); };
+function tdForm() {
+  const ok = !!tdCode(), [A, B] = tripAB(); $('tdLock').style.display = ok ? 'none' : ''; $('tdForm').style.display = ok ? '' : 'none'; $('tdLog').style.display = ok ? '' : 'none'; if (!ok) return;
+  $('tdTails').innerHTML = FLEET.map(f => '<button class="btn' + (tdTail === f.tail ? ' on' : '') + '" data-t="' + f.tail + '">' + esc(f.name) + '<br><small>' + f.tail + '</small></button>').join('');
+  $('tdReasons').innerHTML = Object.keys(TD_R).map(k => '<button class="btn' + (tdPick[k] ? ' on' : '') + '" data-r="' + k + '">' + TD_R[k] + '</button>').join('');
+  $('tdTrip').textContent = A && B ? A.n + ' to ' + B.n : 'not set';
+  const r = tdPick.weather ? rateGo(Date.now()) : null, ms = window._metars || [], other = r ? r.nogo.concat(r.caut).filter(x => !r.bad.some(b => b.line === x)) : [];
+  $('tdPrev').innerHTML = !tdPick.weather ? '' : '<h3>Weather that will be saved</h3><div class="tdSnap' + (r && r.bad.length ? '' : ' calm') + '">' + (r && r.bad.length ? r.bad.map(b => stamp(b.m) + '<br>' + esc(b.why)).join('<br>') : ms.length ? 'No airport report for this trip is below minimums right now.' : 'No airport reports loaded on this device.') + (other.length ? '<br>' + other.map(esc).join('<br>') : '') + '</div>';
+  $('tdTails').querySelectorAll('button').forEach(b => b.onclick = () => { tdTail = b.dataset.t; tdForm(); }); $('tdReasons').querySelectorAll('button').forEach(b => b.onclick = () => { tdPick[b.dataset.r] = !tdPick[b.dataset.r]; tdForm(); });
+  $('tdSend').disabled = tdBusy || !tdTail || !Object.keys(TD_R).some(k => tdPick[k]);
+}
+async function tdFlush() {   // sends anything saved while offline; the server ignores repeats
+  while (tdQ.length) { const e = tdQ[0]; try { await tdCall(e); } catch (x) { if (x.st === 400) { toast('A saved turn-down could not be sent', true); } else throw x; } tdQ = tdQ.filter(q => q !== e); sv('opsmapTdQ', tdQ); }
+}
+function tdRowHtml(r) {
+  const f = FLEET.find(x => x.tail === r.tail), w = r.reasons.indexOf('weather') >= 0, ap = (r.weather || []).filter(m => (m.below || []).length), g = r.app_rating || {}, at = Date.parse(r.occurred_at), d = new Date(at);
+  const st = m => { const t = m.read_at ? Date.parse(m.read_at) : 0; return '<span class="stamp">' + esc(String(APT[m.id] || m.id).replace(/^Florida Keys /, '').replace(/ International$/, '')) + ' (' + esc(m.id) + ') &middot; ' + (t ? 'read ' + esc(hhmm(t / 1000)) + ', ' + Math.max(0, Math.round((at - t) / 60000)) + ' min before' : 'time unknown') + '</span>'; };
+  const rest = (g.why || []).filter(x => !ap.some(m => x.indexOf(APT[m.id] || m.id) === 0));
+  return '<div class="tdRow' + (w ? ' weather' : '') + (r.voided_at ? ' void' : '') + '"><b>' + esc(f ? f.name : r.tail) + '</b> ' + esc(r.tail) + ' &middot; <b>' + esc(r.reasons.map(k => TD_R[k] || k).join(', ')) + '</b><br>' + esc(d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + hhmm(at / 1000)) + (r.from_place ? ' &middot; ' + esc(r.from_place + ' to ' + r.to_place) : '') + (r.times_logged > 1 ? ' &middot; logged ' + r.times_logged + ' times' : '') +
+    (w ? '<div class="tdSnap' + (ap.length ? '' : ' calm') + '">App showed: ' + esc({ NOGO: 'NO GO', GO: 'GO', CAUTION: 'CAUTION', NONE: 'NOT RATED', WAIT: 'STILL CHECKING' }[g.level] || 'unknown') + '<br>' + (ap.length ? ap.map(m => st(m) + '<br>' + esc(m.below.join(', '))).join('<br>') : 'No airport report was below minimums.') + (rest.length ? '<br>' + rest.map(esc).join('<br>') : '') + (r.weather_source === 'device' ? '<br><small>Reports came from the crew device, sent later.</small>' : '') + '</div>' : '') +
+    ((r.weather || []).length ? '<details style="margin-top:6px"><summary>All airport reports at that time</summary>' + r.weather.map(m => '<div style="font-family:monospace;font-size:12px;margin-top:4px">' + esc(m.raw || m.id) + '</div>').join('') + '</details>' : '') +
+    (r.voided_at ? '' : '<button class="btn" data-v="' + r.id + '" style="margin-top:6px;font-size:12px">Entered by mistake</button>') + '</div>';
+}
+async function tdLoad() {
+  if (!tdCode()) return;
+  try { tdRows = (await tdCall({ action: 'list' })).rows; } catch (e) { if (e.st === 401) { try { localStorage.removeItem('opsmapTdCode'); } catch (x) {} tdForm(); tdSay('That code did not work.', true); } else $('tdList').textContent = 'The log could not be loaded. Tap Refresh to try again.'; return false; }
+  const live = tdRows.filter(r => !r.voided_at), n = k => live.filter(r => r.reasons.indexOf(k) >= 0).length;
+  $('tdList').innerHTML = (live.length ? '<div style="margin:8px 0;color:var(--ink)"><b>' + live.length + ' turn-down' + (live.length === 1 ? '' : 's') + '</b>: ' + Object.keys(TD_R).map(k => TD_R[k] + ' ' + n(k)).join(', ') + '</div>' : '<div style="margin:8px 0">No turn-downs logged yet.</div>') + '<div style="color:var(--ink)">' + tdRows.slice(0, 60).map(tdRowHtml).join('') + '</div>';
+  $('tdList').querySelectorAll('[data-v]').forEach(b => b.onclick = async () => { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to cross it out'; return; } try { await tdCall({ action: 'void', id: +b.dataset.v }); tdLoad(); } catch (e) { tdSay('Could not change it. Try again.', true); } });
+  return true;
+}
+function tdOpen() { tdPick = {}; tdTail = ''; tdSay(''); $('tdDlg').classList.add('open'); tdForm(); if (tdCode()) tdFlush().catch(() => {}).then(tdLoad); }
+$('tdBtn').onclick = tdOpen; $('tdBtn2').onclick = tdOpen; $('tdClose').onclick = () => $('tdDlg').classList.remove('open'); $('tdRef').onclick = tdLoad;
+$('tdCodeOk').onclick = async () => { const c = $('tdCode').value.trim().toLowerCase().replace(/\s+/g, ''); if (!c) return; try { localStorage.setItem('opsmapTdCode', c); } catch (e) {} tdSay('Checking'); if (await tdLoad()) { tdSay(''); tdForm(); } else if (tdCode()) { try { localStorage.removeItem('opsmapTdCode'); } catch (e) {} tdSay('No connection. Try again.', true); } };
+$('tdCode').onkeydown = e => { if (e.key === 'Enter') $('tdCodeOk').click(); };
+$('tdSend').onclick = async () => {
+  if (tdBusy) return; const now = Date.now(), [A, B] = tripAB(), r = rateGo(now), mn = minsAt(now), rs = Object.keys(TD_R).filter(k => tdPick[k]); if (!tdTail || !rs.length) return;
+  const e = { action: 'log', client_id: tdUuid(), at: now, tail: tdTail, reasons: rs, from: A ? A.n : '', to: B ? B.n : '', mins: { ceil: mn.ceil, vis: mn.vis, night: mn.night }, rating: r ? { level: r.level, why: r.nogo.concat(r.caut), miss: r.miss } : {},
+    metars: (window._metars || []).map(m => ({ icaoId: m.icaoId, obsTime: m.obsTime, clouds: m.clouds, visib: m.visib, wxString: m.wxString, wdir: m.wdir, wspd: m.wspd, wgst: m.wgst, fltCat: m.fltCat, rawOb: m.rawOb })) };
+  tdQ.push(e); sv('opsmapTdQ', tdQ); tdBusy = true; tdForm(); tdSay('Sending');
+  try { await tdFlush(); tdPick = {}; tdTail = ''; tdSay('Turn-down saved.'); tdLoad(); } catch (x) { if (x.st === 401) { try { localStorage.removeItem('opsmapTdCode'); } catch (y) {} tdSay('The crew code changed. Enter the new one and this turn-down will send.', true); } else { tdPick = {}; tdTail = ''; tdSay('No connection. Saved on this device and it will send by itself while the app is open.', true); } }
+  tdBusy = false; tdForm();
+};
+setInterval(() => { if (tdQ.length && tdCode() && !tdBusy) { tdBusy = true; tdFlush().then(() => { toast('Saved turn-down sent', false); tdSay('Saved turn-down sent.'); tdLoad(); }).catch(() => {}).finally(() => { tdBusy = false; if ($('tdDlg').classList.contains('open')) tdForm(); }); } }, 30000);
+$('tdCsv').onclick = () => {
+  const q = v => { v = String(v == null ? '' : v); return '"' + (/^[=+\-@]/.test(v) ? "'" + v : v).replace(/"/g, '""') + '"'; }, head = ['Date and time', 'Tail', 'Reasons', 'From', 'To', 'App rating', 'Below minimums', 'Minimum ceiling ft', 'Minimum visibility mi', 'Night', 'Other flags', 'Airport reports', 'Report source', 'Times logged', 'Crossed out'];
+  const L = tdRows.map(r => [new Date(r.occurred_at).toLocaleString(), r.tail, r.reasons.map(k => TD_R[k]).join('; '), r.from_place, r.to_place, r.app_rating.level, r.weather.filter(m => m.below.length).map(m => m.id + ' read ' + (m.read_at ? new Date(m.read_at).toLocaleString() : 'unknown') + ': ' + m.below.join(', ')).join('; '), r.minimums.ceil, r.minimums.vis, r.minimums.night ? 'yes' : 'no', (r.app_rating.why || []).join('; '), r.weather.map(m => m.raw).join(' | '), r.weather_source, r.times_logged, r.voided_at ? 'yes' : '']);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([[head].concat(L).map(x => x.map(q).join(',')).join('\r\n')], { type: 'text/csv' })); a.download = 'trauma-star-turn-downs.csv'; document.body.appendChild(a); a.click(); a.remove();
+};
 $('allBtn').onclick = showAll; $('allBtn2').onclick = showAll;
 $('cleanBtn').onclick = () => { setClean(!clean); $('cleanBtn2').textContent = clean ? 'Show places' : 'Clean map'; }; $('cleanBtn2').onclick = () => { setClean(!clean); $('cleanBtn2').textContent = clean ? 'Show places' : 'Clean map'; };
 if (clean) { setClean(true); $('cleanBtn2').textContent = 'Show places'; }
