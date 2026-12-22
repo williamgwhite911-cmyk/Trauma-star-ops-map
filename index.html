@@ -125,6 +125,10 @@ body.full #mapBtns{display:flex}body.full.info #mapBtns{bottom:92px}
 .hlabel.old{color:#ffd27a;border-color:#ffb14a}
 @keyframes redflash{0%,100%{background:#ff1744;color:#fff}50%{background:#5a0010;color:#ffb3bd}}
 @keyframes redfill{0%,100%{fill:#ff1744;stroke:#fff}50%{fill:#5a0010;stroke:#ff1744}}
+#onbDlg{display:none;position:fixed;inset:0;z-index:2100;background:#000a;padding:10px;overflow:auto}#onbDlg.open{display:block}#onbDlg .card{max-width:560px;margin:0 auto!important}
+#onbBar{position:relative;padding-right:92px!important;display:none;align-items:center;gap:4px 14px;flex-wrap:wrap;background:#0f3a2a;border:2px solid #4ade80;border-radius:12px;margin:6px 8px;padding:6px 12px}#onbBar.on{display:flex}#onbBar.up{background:#7a4a00;border-color:#fbbf24}#onbBar.down{background:#123a5c;border-color:#7cc4ff}#onbBar.bad{background:#5b1420;border-color:#ff6b81}
+#onbBar b{font-size:26px;line-height:1.1}#onbBar .tr{font-size:17px;font-weight:800}#onbBar small{flex:1 1 100%;font-size:12px;color:#d5e6f3}#onbBar .btn{position:absolute;right:10px;top:10px;min-height:48px;min-width:68px}
+body.full #onbBar.on{position:fixed;top:62px;left:8px;right:8px;margin:0;z-index:1270}body.full.onb.info #tripBar{top:160px!important;right:8px!important;max-height:calc(100vh - 420px);overflow:auto}
 #altPane{display:none;position:fixed;right:10px;bottom:10px;width:min(560px,calc(100vw - 20px));max-height:min(74vh,700px);overflow:auto;z-index:1900;background:var(--panel);border:2px solid #5aa9e6;border-radius:14px;padding:10px 12px;box-shadow:0 10px 34px #000b}#altPane.open{display:block}
 #altPane h2{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:16px}#altPane select{width:100%;font-size:16px;padding:8px;min-height:44px}
 #altNow{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap;margin:8px 0 2px}#altNow b{font-size:30px;line-height:1.1}
@@ -175,9 +179,10 @@ body.full #mapBtns{display:flex}body.full.info #mapBtns{bottom:92px}
   <button class="btn dispatch-only" id="btnSet">Settings</button>
   <button class="btn" id="tgMode">Crew view</button>
   <button class="btn" id="altBtn">Altitude</button>
+  <button class="btn" id="onbBtn">On board</button>
   <button class="btn" id="tdBtn" style="border-color:#ff6b81">Turn down flight</button>
  </header>
- <div id="banner"></div><div id="nogoBar"></div><div id="routeBar" style="display:none"></div>
+ <div id="onbBar" role="status"></div><div id="banner"></div><div id="nogoBar"></div><div id="routeBar" style="display:none"></div>
 <div id="namesDlg" class="dlg"><div class="card" style="margin:0"><h2>Names on the map <span class="sp"></span><button class="btn" id="nmClose" style="font-size:16px;padding:8px 14px">Close</button></h2>
  <div class="row" style="margin:6px 0"><span style="font-size:18px">Hospitals</span><span class="sp"></span><select id="nmHosp" style="font-size:18px;padding:8px"><option value="trip">Trip only (takeoff and landing)</option><option value="all">All hospitals</option><option value="off">None</option></select></div>
  <div class="row" style="margin:6px 0"><span style="font-size:18px">Airports</span><span class="sp"></span><select id="nmApt" style="font-size:18px;padding:8px"><option value="trip">Trip only (takeoff and landing)</option><option value="all">All airports</option><option value="off">None</option></select></div>
@@ -185,6 +190,10 @@ body.full #mapBtns{display:flex}body.full.info #mapBtns{bottom:92px}
  <label class="row" style="margin:6px 0"><input type="checkbox" id="nmBases"> Trauma Star North and South bases</label>
  <label class="row" style="margin:6px 0"><input type="checkbox" id="nmReasons"> Why an area is restricted (TFRs and military areas)</label>
 </div></div>
+<div id="onbDlg" class="dlg"><div class="card" style="margin:0"><h2>On board <span class="sp"></span><button class="btn" id="onbClose" style="font-size:16px;padding:8px 14px">Close</button></h2>
+ <div style="font-size:15px;line-height:1.45">Uses this phone's GPS for the helicopter's position and altitude. Altitude on this phone works with no signal, as long as the app was opened before liftoff and stays on the screen.</div>
+ <h3 style="font-size:14px;margin:10px 0 0">Which helicopter are you on?</h3><div id="onbTails" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"></div><div id="onbShare" style="font-size:14px;font-weight:700"></div>
+ <div class="mut" style="font-size:12px;margin-top:8px">Location is used only from Start until you tap Stop. It also stops by itself 10 minutes after landing at a base, or after 2 hours without flying. No name is saved. GPS altitude is an estimate: the cockpit altimeter is the one that counts. Follow your operator's rules for phones in flight.</div></div></div>
 <div id="altPane" role="region" aria-label="Altitude"><h2>Altitude <span class="sp"></span><button class="btn" id="altCsv">Download CSV</button><button class="btn" id="altClose">Close</button></h2>
  <select id="altSel" aria-label="Flight"></select><div id="altNow"></div><svg id="altSvg" role="img" aria-label="Altitude over time"></svg><div id="altTip"></div><ul id="altList"></ul>
  <div class="mut" style="font-size:12px;margin-top:6px">Altitude comes from the transponder (pressure altitude), so it can differ from the cockpit altimeter by a few hundred feet. Flights are recorded on this device while the app is open, and the last 30 are kept.</div></div>
@@ -476,6 +485,7 @@ function applyFixes(best) {
   Object.keys(best).forEach(tail => {
     const p = best[tail], a = AC[tail];
     if (p.none) { if (!a.fix) a.src = p.src; return; }
+    if (a.fix && a.fix.phone && !p.phone && p.t - a.fix.t < 30000) return;   // a crew phone on board is newer and more exact than the public feed
     if (!a.fix || p.t > a.fix.t + 500) {
       const moved = !a.fix || a.fix.lat !== p.lat || a.fix.lon !== p.lon;
       if (a.fix && p.t - a.fix.t > 1800000) { a.trail = []; a.alts = []; a.slow0 = 0; }
@@ -1254,12 +1264,14 @@ function missionUpdate(f, k, p) {
   if (dirty || now - (S.saved || 0) > 15000) { S.saved = now; sv('opsmapMsn2', msnState); }
 }
 /* ---------- altitude record: one track per flight leg, a live chart, and a written climb / level / descent readout ---------- */
+const phonePts = {};   // recent crew-phone points by tail: [time, lat, lon, altitude ft, speed kt, track]
 let altLive = ld('opsmapAltLive', {}), altLog = ld('opsmapAltLog', []), altPick = '', altSaved = 0;
 const ALT_GAP = 90000;   // longer than this between positions is shown as no signal, never as a straight line
 function altTrack(f) {   // points are [time, altitude ft, lat, lon]
   const L = (msnState[f.tail] || {}).leg, fx = AC[f.tail].fix; let T = altLive[f.tail], ch = false;
   if (T && (!L || T.start !== L.start)) { const st = (msnState[f.tail] || {}).stop; delete altLive[f.tail]; if (T.pts.length > 2) { T.to = st ? st.place : 'landing not confirmed'; T.end = T.pts[T.pts.length - 1][0]; altLog.unshift(T); altLog = altLog.slice(0, 30); sv('opsmapAltLog', altLog); } T = null; ch = true; }
   if (L && !T) { T = altLive[f.tail] = { id: f.tail + '-' + L.start, tail: f.tail, start: L.start, from: L.from, pts: [] }; ch = true; }
+  if (T) (phonePts[f.tail] || []).forEach(q => { const l = T.pts[T.pts.length - 1]; if (q[3] != null && q[0] > T.start - 60000 && (!l || q[0] - l[0] >= 8000)) T.pts.push([q[0], q[3], +q[1].toFixed(3), +q[2].toFixed(3)]); });
   if (T && fx && fx.alt != null && !fx.ground && fx.t > T.start - 60000) { const l = T.pts[T.pts.length - 1]; if (!l || fx.t - l[0] >= 8000) { T.pts.push([fx.t, Math.round(fx.alt), +fx.lat.toFixed(3), +fx.lon.toFixed(3)]); if (T.pts.length > 2500) T.pts.shift(); } }
   if (ch || Date.now() - altSaved > 15000) { altSaved = Date.now(); sv('opsmapAltLive', altLive); }
 }
@@ -1411,6 +1423,7 @@ function siren(kind, secs) {
 function toast(msg, bad, snd) { const t = document.createElement('div'); t.textContent = msg; t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:' + (50 + document.querySelectorAll('.toast').length * 46) + 'px;z-index:1400;padding:10px 16px;border-radius:8px;font-weight:700;color:#fff;background:' + (bad ? '#c62828' : '#1565c0') + ';box-shadow:0 2px 10px #0008'; t.className = 'toast'; document.body.appendChild(t); setTimeout(() => t.remove(), 12000); if (snd === 'yelp') siren('yelp', 3); else tone(bad ? [520, 420, 520] : [880], .22, .3); }
 let launchTimer = null, launchQ = [];
 function launchAlert(f) {
+  if (onb && onb.tail === f.tail) return;   // no launch alarm on the phone that is on board
   launchQ.push(f.name + ' (' + f.tail + ')');
   let bar = $('launchBar');
   if (!bar) { bar = document.createElement('div'); bar.id = 'launchBar'; bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:1500;padding:14px;text-align:center;font-size:20px;font-weight:800;color:#fff;background:#d84315;box-shadow:0 3px 14px #000a;animation:lpulse 1s infinite'; document.body.appendChild(bar); const st = document.createElement('style'); st.textContent = '@keyframes lpulse{50%{background:#ff7043}}'; document.head.appendChild(st); }
@@ -1440,7 +1453,7 @@ function setFull(on) {
   try { if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
   setTimeout(() => map.invalidateSize(), 150);
 }
-const mb = document.createElement('div'); mb.id = 'mapBtns'; mb.innerHTML = '<button class="btn" id="infoBtn">Show info</button><button class="btn" id="allBtn2">All aircraft</button><button class="btn" id="cleanBtn2">Clean map</button><button class="btn" id="goPill">...</button><button class="btn" id="altBtn2">Altitude</button><button class="btn" id="tdBtn2">Turn down</button>'; document.body.appendChild(mb);
+const mb = document.createElement('div'); mb.id = 'mapBtns'; mb.innerHTML = '<button class="btn" id="infoBtn">Show info</button><button class="btn" id="allBtn2">All aircraft</button><button class="btn" id="cleanBtn2">Clean map</button><button class="btn" id="goPill">...</button><button class="btn" id="altBtn2">Altitude</button><button class="btn" id="onbBtn2">On board</button><button class="btn" id="tdBtn2">Turn down</button>'; document.body.appendChild(mb);
 $('infoBtn').onclick = () => { const on = document.body.classList.toggle('info'); $('infoBtn').textContent = on ? 'Hide info' : 'Show info'; if (!on) togglePanel(false); };
 function showAll() { const pts = FLEET.map(f => curPos(AC[f.tail], Date.now())).filter(Boolean); if (!pts.length) { toast('No aircraft position received yet', false); return; } if (pts.length === 1) map.setView(pts[0], 10); else map.fitBounds(pts, { padding: [70, 70], maxZoom: 12 }); }
 $('goPill').onclick = () => { goOpen = true; drawGo(); if (!document.body.classList.contains('info')) $('infoBtn').click(); }; drawGo();
@@ -1485,6 +1498,58 @@ async function tdLoad() {
   return true;
 }
 function tdOpen() { tdPick = {}; tdTail = ''; tdSay(''); $('tdDlg').classList.add('open'); tdForm(); if (tdCode()) tdFlush().catch(() => {}).then(tdLoad); }
+/* ---- On board: this phone's GPS becomes the helicopter's position. Shown on this phone with no signal; sent to the shared map when there is a connection and a crew code ---- */
+const POS_URL = 'https://rlsbxdksztwezncpbdgu.supabase.co/functions/v1/crewpos';
+let onb = ld('opsmapOnb', null), onbW = null, onbQ = ld('opsmapOnbQ', []), onbLast = null, onbErr = '', onbBusy = false, onbSent = 0, onbPosted = 0, posSince = 0, posNext = 0, posBusy = false;
+async function posCall(o) { const r = await Promise.race([fetch(POS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ code: tdCode() }, o)) }), new Promise((_, n) => setTimeout(() => n(new Error('timed out')), 12000))]); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { st: r.status }); return r.json(); }
+function phoneFix(tail, q) { const h = phonePts[tail] = phonePts[tail] || [], l = h[h.length - 1]; if (!l || q[0] > l[0]) h.push(q); if (h.length > 2500) h.shift(); }
+const asFix = (tail, q) => ({ tail, t: q[0], lat: q[1], lon: q[2], alt: q[3], gs: q[4], trk: q[5], ground: false, sq: '', vr: null, src: 'Crew phone GPS', phone: true });
+function onbPos(g) {
+  if (!onb) return; const c = g.coords, t = Math.min(Date.now(), g.timestamp || Date.now()); onbErr = c.accuracy > 500 ? 'Weak GPS. Hold the phone near a window.' : ''; if (c.accuracy > 500) return;
+  if (onbLast && t - onbLast[0] < 2000) return; let gs = c.speed != null && c.speed >= 0 ? c.speed * 1.94384 : null, trk = c.heading != null && !isNaN(c.heading) && c.heading >= 0 ? c.heading : null;
+  if (gs == null && onbLast) gs = Math.min(200, dist([onbLast[1], onbLast[2]], [c.latitude, c.longitude]) / ((t - onbLast[0]) / 3600000)); if (trk == null && onbLast) trk = gs > 20 ? brg([onbLast[1], onbLast[2]], [c.latitude, c.longitude]) : onbLast[5];
+  const q = [t, +c.latitude.toFixed(5), +c.longitude.toFixed(5), c.altitude == null ? null : Math.round(c.altitude * 3.28084), gs == null ? 0 : Math.round(gs), trk == null ? null : Math.round(trk) % 360];
+  onbLast = q; if (q[4] > 40) onb.flew = t; phoneFix(onb.tail, q); applyFixes({ [onb.tail]: asFix(onb.tail, q) });
+  if (t - onbSent >= 5000) { onbSent = t; onbQ.push([onb.tail].concat(q)); onbQ = onbQ.slice(-2500); }
+}
+function onbWatch() {
+  if (onbW != null) navigator.geolocation.clearWatch(onbW); onbErr = 'Waiting for GPS';
+  onbW = navigator.geolocation.watchPosition(onbPos, e => { if (e.code === 1) { onbStop(); toast('Location is turned off for this app. Turn it on in the phone settings, then try again.', true); } else onbErr = 'Waiting for GPS'; }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+}
+function onbStart(tail) { if (!navigator.geolocation) { toast('This device has no GPS', true); return; } onb = { tail, start: Date.now(), flew: 0 }; onbLast = null; sv('opsmapOnb', onb); $('onbDlg').classList.remove('open'); document.body.classList.add('onb'); stayAwake(); onbWatch(); drawOnb(); }
+function onbStop(why) { if (onbW != null) navigator.geolocation.clearWatch(onbW); onbW = null; onb = null; sv('opsmapOnb', null); document.body.classList.remove('onb'); drawOnb(); if (why) toast(why, false); onbFlush(); }
+async function onbFlush() {
+  if (onbBusy || !onbQ.length || !tdCode()) return; onbBusy = true;
+  try { while (onbQ.length) { const tail = onbQ[0][0], b = onbQ.filter(x => x[0] === tail).slice(0, 300); await posCall({ action: 'send', tail, pts: b.map(x => x.slice(1)) }); onbQ = onbQ.filter(x => b.indexOf(x) < 0); onbPosted = Date.now(); } } catch (e) {}
+  sv('opsmapOnbQ', onbQ); onbBusy = false;
+}
+async function posLoad() {   // other devices: pick up a helicopter that a crew phone is reporting
+  if (posBusy || onb || document.hidden || !tdCode() || Date.now() < posNext) return; posBusy = true; posNext = Date.now() + 30000;
+  try { const o = await posCall({ action: 'list', since: posSince || undefined }); posSince = o.last; const best = {}; o.rows.forEach(r => { if (!AC[r[0]]) return; const q = r.slice(1); phoneFix(r[0], q); if (!best[r[0]] || q[0] > best[r[0]].t) best[r[0]] = asFix(r[0], q); }); applyFixes(best); if (FLEET.some(f => { const h = phonePts[f.tail]; return h && h.length && Date.now() - h[h.length - 1][0] < 300000; })) posNext = Date.now() + 8000; } catch (e) { if (e.st === 401) posNext = Date.now() + 600000; }
+  posBusy = false;
+}
+function drawOnb() {
+  const el = $('onbBar'); $('onbBtn').classList.toggle('on', !!onb); if (!onb) { el.className = ''; el.innerHTML = ''; return; }
+  const now = Date.now(), f = FLEET.find(x => x.tail === onb.tail), h = (phonePts[onb.tail] || []).filter(q => q[3] != null && now - q[0] < 900000), z = h[h.length - 1], age = onbLast ? (now - onbLast[0]) / 1000 : 999, bad = age > 15;
+  const bk = z && h.find(q => q[0] >= z[0] - 20000), rate = z && bk && z[0] - bk[0] > 5000 ? (z[3] - bk[3]) / ((z[0] - bk[0]) / 60000) : 0, dir = bad ? 0 : rate > 250 ? 1 : rate < -250 ? -1 : 0;
+  let base = null; if (dir) { base = z[3]; for (let i = h.length - 1; i >= 0; i--) { const e = h.find(q => q[0] >= h[i][0] - 20000); if (dir > 0 ? h[i][3] < base : h[i][3] > base) base = h[i][3]; if (h[i][0] - e[0] > 10000 && dir * (h[i][3] - e[3]) < 60 && z[0] - h[i][0] > 20000) break; } /* back to where it was last level */ }
+  el.className = 'on' + (bad ? ' bad' : dir > 0 ? ' up' : dir < 0 ? ' down' : '');
+  const sent = !tdCode() ? 'Only on this phone. To share it, enter the crew code under Turn down flight.' : !onbQ.length || now - onbPosted < 25000 ? 'Sharing with the crew map' : 'No connection. Will send when the signal returns.';
+  const html = '<span class="tr">' + esc(f.name) + '</span><b>' + (z ? z[3].toLocaleString() + ' ft' : onbLast ? 'no altitude' : '--') + '</b><span class="tr">' + (bad ? esc(onbErr || 'GPS lost ' + fmtAge(age) + ' ago') : !z ? '' : dir ? (dir > 0 ? '&#9650; CLIMBING ' : '&#9660; DESCENDING ') + (Math.round(Math.abs(rate) / 50) * 50).toLocaleString() + ' ft/min, ' + (dir > 0 ? 'up ' : 'down ') + ft(Math.abs(z[3] - base)) : 'level') + '</span><button class="btn" id="onbEnd">Stop</button><small>Phone GPS. ' + esc(sent) + '</small>';
+  if (el.dataset.h !== html || !el.firstChild) { el.dataset.h = html; el.innerHTML = html; $('onbEnd').onclick = () => onbStop('On board stopped'); }
+}
+function onbTick() {
+  if (onb) {
+    const now = Date.now(), S = msnState[onb.tail], st = S && !S.leg && S.stop; if (srcHealth['Tracking feed'] && onbLast && now - onbLast[0] < 30000) srcHealth['Phone GPS'] = { ok: true, t: now }; else delete srcHealth['Phone GPS'];
+    if (onb.flew && st && st.kind === 'base' && now - Math.max(st.start, onb.flew) > 600000) onbStop('Landed at base. On board turned off.'); else if (now - Math.max(onb.start, onb.flew || 0) > 7200000) onbStop('No flight for 2 hours. On board turned off.');
+  } else delete srcHealth['Phone GPS'];
+  if (onb && now10++ % 10 === 0) { sv('opsmapOnb', onb); sv('opsmapOnbQ', onbQ); } drawOnb();
+}
+let now10 = 0;
+function onbOpen() { if (onb) { onbStop('On board stopped'); return; } $('onbTails').innerHTML = FLEET.map(f => '<button class="btn" style="flex:1 1 130px;min-height:52px;font-size:17px;font-weight:800" data-o="' + f.tail + '">Start on ' + esc(f.name) + '<br><small>' + f.tail + '</small></button>').join(''); $('onbTails').querySelectorAll('button').forEach(b => b.onclick = () => onbStart(b.dataset.o)); $('onbShare').textContent = tdCode() ? 'Everyone with the crew code will see this position while the phone has a connection.' : 'This will stay on this phone only, because no crew code is saved here.'; $('onbDlg').classList.add('open'); }
+$('onbBtn').onclick = onbOpen; $('onbBtn2').onclick = onbOpen; $('onbClose').onclick = () => $('onbDlg').classList.remove('open');
+if (onb && Date.now() - Math.max(onb.start, onb.flew || 0) < 7200000) { document.body.classList.add('onb'); onbWatch(); } else onb = null;
+setInterval(onbTick, 1000); setInterval(onbFlush, 10000); setInterval(posLoad, 2000);
 $('altBtn2').onclick = altOpen; $('tdBtn').onclick = tdOpen; $('tdBtn2').onclick = tdOpen; $('tdClose').onclick = () => $('tdDlg').classList.remove('open'); $('tdRef').onclick = tdLoad;
 $('tdCodeOk').onclick = async () => { const c = $('tdCode').value.trim().toLowerCase().replace(/\s+/g, ''); if (!c) return; try { localStorage.setItem('opsmapTdCode', c); } catch (e) {} tdSay('Checking'); if (await tdLoad()) { tdSay(''); tdForm(); } else if (tdCode()) { try { localStorage.removeItem('opsmapTdCode'); } catch (e) {} tdSay('No connection. Try again.', true); } };
 $('tdCode').onkeydown = e => { if (e.key === 'Enter') $('tdCodeOk').click(); };
