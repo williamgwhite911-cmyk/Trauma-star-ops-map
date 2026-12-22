@@ -125,6 +125,10 @@ body.full #mapBtns{display:flex}body.full.info #mapBtns{bottom:92px}
 .hlabel.old{color:#ffd27a;border-color:#ffb14a}
 @keyframes redflash{0%,100%{background:#ff1744;color:#fff}50%{background:#5a0010;color:#ffb3bd}}
 @keyframes redfill{0%,100%{fill:#ff1744;stroke:#fff}50%{fill:#5a0010;stroke:#ff1744}}
+.stamp{display:inline-block;background:#fff176;color:#1a1400;font-weight:900;border-radius:6px;padding:2px 8px;margin:2px 0;line-height:1.35}.stamp.old{background:#ffb74d}
+#goCard .proof{flex:1 1 100%;font-size:15px;font-weight:800;line-height:1.45}#goCard .proof .stamp{font-size:16px}
+#mapBtns #goPill small{display:block;margin-top:2px;padding:1px 6px;border-radius:5px;background:#fff176;color:#1a1400;font-size:12px;font-weight:900;white-space:nowrap}
+@media(max-width:640px){body.full.info #tripBar{top:62px!important;left:8px!important;right:8px!important;width:auto!important;max-width:none!important;max-height:calc(100vh - 330px)!important;overflow:auto!important}}
 .nogo{stroke:#ff1744 !important;stroke-width:4}
 .nogoBox{border-left:3px solid #ff1744;padding:2px 6px;color:#ff8a9a}
 #nogoBar{display:none !important}
@@ -697,6 +701,11 @@ function wxNoGo(m) {
   if (!why.length && m.fltCat === 'LIFR') why.push('below VFR minimums');
   return why.join(', ');
 }
+/* which airport and when the reading was taken, highlighted beside every NO GO that comes from an airport report */
+const OLD_MIN = 90;
+function obsText(m) { if (!m.obsTime) return 'reading time unknown'; const d = new Date(m.obsTime * 1000), a = Math.max(0, Math.round((Date.now() - d) / 60000)), z = String(d.getUTCHours()).padStart(2, '0') + String(d.getUTCMinutes()).padStart(2, '0') + 'Z'; return 'read ' + (a >= 1200 ? d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' : '') + hhmm(m.obsTime) + ' (' + z + '), ' + (a < 120 ? a + ' min ago' : Math.floor(a / 60) + ' h ago'); }
+function isOld(m) { return !m.obsTime || (Date.now() / 1000 - m.obsTime) / 60 > OLD_MIN; }
+function stamp(m) { return '<span class="stamp' + (isOld(m) ? ' old' : '') + '">' + esc(String(APT[m.icaoId] || m.name || m.icaoId).replace(/^Florida Keys | International$| \(.*\)$/g, '').replace(/ International$/, '')) + ' (' + esc(m.icaoId) + ') &middot; ' + esc(obsText(m)) + (isOld(m) ? ' &middot; OLD READING' : '') + '</span>'; }
 const layWx = L.layerGroup().addTo(map);
 let prevNoGo = {};
 const CATCOL = { VFR: '#3ecf6a', MVFR: '#4aa3ff', IFR: '#ef5350', LIFR: '#d63aa8', U: '#93a9bb' };
@@ -704,9 +713,9 @@ async function loadMetars() {
   try {
     let arr; try { arr = await getJson(RELAY + '?metar=' + METAR_IDS.join(','), 9000); } catch (e) { arr = await getJson('https://aviationweather.gov/api/data/metar?ids=' + METAR_IDS.join(',') + '&format=json', 9000); }
     const nm = m => APT[m.icaoId] || m.name || m.icaoId;
-    const full = (arr || []).map(m => { const cat = m.fltCat || 'U', ng = wxNoGo(m); return '<div class="metar' + (ng ? ' nogoBox' : '') + '" style="display:block;margin:8px 0"><div><b style="min-width:0">' + esc(nm(m)) + '</b> <span class="mut">(' + esc(m.icaoId) + ')</span> <span class="cat ' + esc(cat) + '">' + esc(cat) + '</span> <span class="mut">' + esc(CATWORD[cat] || '') + '</span></div>' + (ng ? '<div style="font-weight:800;color:#ff6b81">Below VFR minimums: ' + esc(ng) + '</div>' : '') + '<div style="margin-top:2px">' + esc(plainWx(m)) + '</div></div>'; }).join('') || '<span class="mut">No reports</span>';
+    const full = (arr || []).map(m => { const cat = m.fltCat || 'U', ng = wxNoGo(m); return '<div class="metar' + (ng ? ' nogoBox' : '') + '" style="display:block;margin:8px 0"><div><b style="min-width:0">' + esc(nm(m)) + '</b> <span class="mut">(' + esc(m.icaoId) + ')</span> <span class="cat ' + esc(cat) + '">' + esc(cat) + '</span> <span class="mut">' + esc(CATWORD[cat] || '') + '</span></div>' + (ng ? '<div style="font-weight:800;color:#ff6b81">Below VFR minimums: ' + esc(ng) + '</div>' + stamp(m) : '') + '<div style="margin-top:2px">' + esc(plainWx(m)) + '</div></div>'; }).join('') || '<span class="mut">No reports</span>';
     const probs = (arr || []).map(m => ({ m, ng: wxNoGo(m), ct: wxNoGo(m) ? '' : cautionOf(m) })).filter(x => x.ng || x.ct);
-    const sum = probs.length ? probs.map(x => '<div style="margin:4px 0;padding:6px 8px;border-radius:8px;border-left:6px solid ' + (x.ng ? '#ff3b57' : '#fbbf24') + ';background:' + (x.ng ? '#3a0f18' : '#3a2f08') + '"><b>' + (x.ng ? 'NO GO' : 'CAUTION') + '</b> ' + esc(nm(x.m)) + ': ' + esc(x.ng || x.ct) + '</div>').join('') : '<div style="padding:6px 8px;border-radius:8px;border-left:6px solid #4ade80;background:#0f2a1a"><b>All ' + (arr || []).length + ' airports good</b> <span class="mut">no ceiling, visibility, wind or storm problems</span></div>';
+    const sum = probs.length ? probs.map(x => '<div style="margin:4px 0;padding:6px 8px;border-radius:8px;border-left:6px solid ' + (x.ng ? '#ff3b57' : '#fbbf24') + ';background:' + (x.ng ? '#3a0f18' : '#3a2f08') + '"><b>' + (x.ng ? 'NO GO' : 'CAUTION') + '</b> ' + (x.ng ? stamp(x.m) + '<div style="font-weight:800">' + esc(x.ng) + '</div>' : esc(nm(x.m)) + ': ' + esc(x.ct)) + '</div>').join('') : '<div style="padding:6px 8px;border-radius:8px;border-left:6px solid #4ade80;background:#0f2a1a"><b>All ' + (arr || []).length + ' airports good</b> <span class="mut">no ceiling, visibility, wind or storm problems</span></div>';
     $('metars').innerHTML = sum + '<button class="btn" id="metarMore" style="margin-top:6px;width:100%">' + (metarOpen ? 'Hide airport details' : 'All airport details') + '</button><div id="metarFull" style="display:' + (metarOpen ? 'block' : 'none') + '">' + full + '</div>';
     $('metarMore').onclick = () => { metarOpen = !metarOpen; $('metarFull').style.display = metarOpen ? 'block' : 'none'; $('metarMore').textContent = metarOpen ? 'Hide airport details' : 'All airport details'; };
     const bad = {}; (arr || []).forEach(m => { const ng = wxNoGo(m); if (ng) bad[m.icaoId] = ng; });
@@ -715,7 +724,7 @@ async function loadMetars() {
     bar.textContent = ids.length ? 'VFR NOT ALLOWED: ' + ids.map(k => (APT[k] || k) + ' (' + bad[k] + ')').join('; ') : '';
         prevNoGo = bad; window._wxSeen = true;
     layWx.clearLayers(); wxAll = []; window._metars = arr || [];
-    (arr || []).forEach(m => { if (m.lat == null || m.lon == null) return; const cat = m.fltCat || 'U'; const mk = L.circleMarker([m.lat, m.lon], { radius: 9, color: '#fff', weight: 2, fillColor: CATCOL[cat] || CATCOL.U, fillOpacity: .95, className: wxNoGo(m) ? 'nogo' : '' }); wxAll.push(mk); mk._tt = esc(APT[m.icaoId] || m.icaoId) + ' ' + cat; relabel(mk, true, 'bottom'); mk.bindPopup('<b>' + esc(APT[m.icaoId] || m.icaoId) + '</b> ' + cat + '<br>' + esc(plainWx(m)) + '<br><span class="mut">' + esc(m.rawOb || '') + '</span>'); });
+    (arr || []).forEach(m => { if (m.lat == null || m.lon == null) return; const cat = m.fltCat || 'U'; const mk = L.circleMarker([m.lat, m.lon], { radius: 9, color: '#fff', weight: 2, fillColor: CATCOL[cat] || CATCOL.U, fillOpacity: .95, className: wxNoGo(m) ? 'nogo' : '' }); wxAll.push(mk); mk._tt = esc(APT[m.icaoId] || m.icaoId) + ' ' + cat; relabel(mk, true, 'bottom'); mk.bindPopup('<b>' + esc(APT[m.icaoId] || m.icaoId) + '</b> ' + cat + '<br>' + (wxNoGo(m) ? '<b style="color:#d50032">NO GO: ' + esc(wxNoGo(m)) + '</b><br>' + stamp(m) + '<br>' : '') + esc(plainWx(m)) + '<br><span class="mut">' + esc(m.rawOb || '') + '</span>'); });
     applyAirports(); if (typeof drawGo === 'function') drawGo();
   } catch (e) { $('metars').innerHTML = '<span class="mut">Weather reports unavailable right now.</span>'; }
 }
@@ -894,17 +903,17 @@ async function loadGo() {
 }
 function rateGo(now) {
   const [A, B] = tripAB(), g = goData; if (!A || !B) return null;
-  const sA = stationsFor(A.ll, 30)[0], sB = stationsFor(B.ll, 30)[0], out = { A, B, wind: sB, miss: [], nogo: [], caut: [] };
+  const sA = stationsFor(A.ll, 30)[0], sB = stationsFor(B.ll, 30)[0], out = { A, B, wind: sB, miss: [], nogo: [], caut: [], bad: [] };
   const lv = etaNow && etaNow.min != null ? now + etaNow.min * 60000 : now + dist(A.ll, B.ll) / CONFIG.cruiseKt * 3600000; out.arr = lv;
   const fresh = x => x && obsMin(x.m) <= 90;
   if (!g || g.key !== goKey()) { out.level = 'WAIT'; return out; }
   const mets = (window._metars || []).filter(m => (g.near.indexOf(m.icaoId) >= 0 || (sA && sA.m === m) || (sB && sB.m === m)) && obsMin(m) <= 90);
-  const v = verdict([], mets, g.tafs || [], g.radar, []); out.nogo = v.nogo.slice(); out.caut = v.caut.slice();
+  const v = verdict([], mets, g.tafs || [], g.radar, []); out.nogo = v.nogo.slice(); out.caut = v.caut.slice(); out.bad = v.bad.slice();
   mets.forEach(m => { const c = cautionOf(m); if (c && !wxNoGo(m)) out.caut.push((APT[m.icaoId] || m.icaoId) + ': ' + c); });
-  if (fresh(sB) && !wxNoGo(sB.m)) { const late = wxNoGo(Object.assign({}, sB.m, { timeFrom: lv / 1000 })); if (late) out.nogo.push('landing after dark, below night minimums: ' + late); }
+  if (fresh(sB) && !wxNoGo(sB.m)) { const late = wxNoGo(Object.assign({}, sB.m, { timeFrom: lv / 1000 })); if (late) { const line = 'landing after dark, below night minimums: ' + late; out.nogo.push(line); out.bad.push({ m: sB.m, why: line, line }); } }
   if (g.ltg) { if (g.ltg.near <= 10) out.nogo.push('lightning within 10 nm of the route'); else if (g.ltg.near <= 25) out.caut.push('lightning within 25 nm of the route'); }
   if (!minsAt(now).night && minsAt(lv).night) out.caut.push('landing after dark, night minimums apply');
-  const rv = window._routeV; if (rv && rv.key === g.key && now - rv.t < 600000) { out.nogo.push(...rv.v.nogo); out.caut.push(...rv.v.caut); }
+  const rv = window._routeV; if (rv && rv.key === g.key && now - rv.t < 600000) { const live = mets.map(m => m.icaoId), extra = rv.v.bad.filter(b => live.indexOf(b.m.icaoId) < 0), seen = rv.v.bad.filter(b => live.indexOf(b.m.icaoId) >= 0).map(b => b.line); out.bad.push(...extra); out.nogo.push(...rv.v.nogo.filter(x => seen.indexOf(x) < 0)); out.caut.push(...rv.v.caut); }   // an airport already rated above uses its newest reading only
   const okRadar = g.radar && g.radar.ok; if (!okRadar) out.miss.push('radar'); if (!g.ltg) out.miss.push('lightning'); if (!g.tafs) out.miss.push('airport forecasts');
   const u = a => a.filter((x, i) => a.indexOf(x) === i); out.nogo = u(out.nogo); out.caut = u(out.caut);
   const blind = !fresh(sA) || !fresh(sB) || now - g.t > 15 * 60000; if (!fresh(sA)) out.miss.push('current weather near takeoff'); if (!fresh(sB)) out.miss.push('current weather near landing');
@@ -917,11 +926,11 @@ function drawGo() {
   const sun = nextSun(-6, now), set = nextSun(-.833, now), w = r.wind && r.wind.m, cd = t => hmin((t - now) / 60000);
   const sunTx = sun ? (sun.up ? (set && set.up ? 'Sunset ' + hm(set.t) + ', ' : '') + 'night in ' + cd(sun.t) + ' (' + hm(sun.t) + ')' : 'NIGHT, day in ' + cd(sun.t) + ' (' + hm(sun.t) + ')') : '';
   const windTx = w && w.wspd != null ? 'Landing wind ' + (w.wspd === 0 ? 'calm' : (typeof w.wdir === 'number' ? String(w.wdir).padStart(3, '0') + '\u00b0' : 'variable') + ' at ' + w.wspd + (w.wgst ? ' gusting ' + w.wgst : '') + ' kt') + ' (' + w.icaoId + ', ' + r.wind.d.toFixed(0) + ' nm away, ' + (isFinite(obsMin(w)) ? Math.max(0, Math.round(obsMin(w))) + ' min ago' : 'time unknown') + ')' : 'Landing wind: no report nearby';
-  const why = r.nogo.concat(r.caut), first = why[0] || (r.level === 'GO' ? 'weather meets minimums' : '');
-  el.className = r.level; el.innerHTML = '<span class="lv">' + word + '</span>' + (first && !goOpen ? '<span class="it">' + esc(first) + (why.length > 1 ? ' +' + (why.length - 1) + ' more' : '') + '</span>' : '') + '<span class="it">' + esc(sunTx) + '</span><span class="it">' + esc(windTx) + '</span>' +
+  const proof = r.bad.map(b => '<span class="proof">' + stamp(b.m) + ' ' + esc(b.why) + '</span>').join(''), isBad = r.bad.map(b => b.line), why = r.nogo.concat(r.caut).filter(x => isBad.indexOf(x) < 0), first = why[0] || (r.level === 'GO' ? 'weather meets minimums' : '');
+  el.className = r.level; el.innerHTML = '<span class="lv">' + word + '</span>' + proof + (first && !goOpen ? '<span class="it">' + esc(first) + (why.length > 1 ? ' +' + (why.length - 1) + ' more' : '') + '</span>' : '') + '<span class="it">' + esc(sunTx) + '</span><span class="it">' + esc(windTx) + '</span>' +
     (r.miss.length ? '<span class="it">Not checked: ' + esc(r.miss.join(', ')) + '</span>' : '') +
-    (goOpen ? '<span class="why">' + (why.map(x => '&bull; ' + esc(x)).join('<br>') || 'No weather problems found.') + '<br>Uses airport reports and forecasts, radar and lightning. Does not cover TFRs, the aircraft or the crew. Advisory only: the pilot in command decides.</span>' : '');
-  const p = $('goPill'); if (p) { p.className = 'btn ' + r.level; p.textContent = word; }
+    (goOpen ? '<span class="why">' + (why.map(x => '&bull; ' + esc(x)).join('<br>') || (proof ? 'No other weather problems found.' : 'No weather problems found.')) + '<br>Uses airport reports and forecasts, radar and lightning. Does not cover TFRs, the aircraft or the crew. Advisory only: the pilot in command decides.</span>' : '');
+  const p = $('goPill'); if (p) { p.className = 'btn ' + r.level; p.innerHTML = word + (r.bad.length ? '<small>' + esc(r.bad[0].m.icaoId) + ' ' + (r.bad[0].m.obsTime ? esc(hhmm(r.bad[0].m.obsTime)) : 'time unknown') + (isOld(r.bad[0].m) ? ' OLD' : '') + (r.bad.length > 1 ? ' +' + (r.bad.length - 1) : '') + '</small>' : ''); }
 }
 $('goCard').onclick = () => { goOpen = !goOpen; drawGo(); };
 /* ---- live ETA: the chosen helicopter to the LANDING point in the trip bar ---- */
@@ -1041,20 +1050,20 @@ function pathLen(p) { let t = 0; for (let i = 1; i < p.length; i++) t += dist(p[
 function pointAt(p, f) { const tot = pathLen(p); let want = tot * f; for (let i = 1; i < p.length; i++) { const d = dist(p[i - 1], p[i]); if (want <= d || i === p.length - 1) { const k = d ? Math.min(1, want / d) : 0; return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k]; } want -= d; } return p[0]; }
 async function radarScanPath(p) { const rs = []; for (let i = 1; i < p.length; i++) { if (dist(p[i - 1], p[i]) < .5) continue; rs.push(await radarScan(p[i - 1], p[i])); } if (!rs.length || rs.every(r => !r.ok)) return { ok: false }; const t = { ok: true, near: 0, strongNear: 0, strongWide: 0 }; rs.forEach(r => { if (r.ok) { t.near += r.near; t.strongNear += r.strongNear; t.strongWide += r.strongWide; } }); return t; }
 function verdict(fcs, metars, tafs, radar, names) {
-  const nogo = [], caut = [], nowS = Date.now() / 1000;
+  const nogo = [], caut = [], bad = [], nowS = Date.now() / 1000;
   fcs.forEach((r, i) => { const nm = (names || ['takeoff', 'midpoint', 'landing'])[i]; if (!r || !r.hourly) return; const H = r.hourly;
     for (let k = 0; k < Math.min(8, H.time.length); k++) { const code = H.weather_code[k], gust = H.wind_gusts_10m[k], vis = H.visibility[k] != null ? H.visibility[k] / 1609.34 : null, pp = H.precipitation_probability[k];
       if (code >= 95 && k <= RT.hoursNoGo) nogo.push('thunderstorms forecast near ' + nm + ' within ' + Math.max(k, 1) + ' h');
       else if (code >= 95 && k <= RT.hoursCaution) caut.push('thunderstorms possible near ' + nm + ' in ' + k + ' h');
       if (k <= 4) { if (vis != null && vis < minsAt().vis) nogo.push('visibility ' + vis.toFixed(1) + ' mi near ' + nm); else if (vis != null && vis < (minsAt().vis + 2)) caut.push('reduced visibility near ' + nm); if (gust >= RT.gustCaution) caut.push('gusts ' + Math.round(gust) + ' kt near ' + nm); if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) caut.push('rain near ' + nm); else if (pp != null && pp >= RT.rainProbCaution) caut.push('rain likely near ' + nm); }
     } });
-  metars.forEach(m => { const nm = APT[m.icaoId] || m.icaoId, ng = wxNoGo(m); if (ng) nogo.push(nm + ': ' + ng); else if (/TS/.test(m.wxString || '')) nogo.push('thunderstorm at ' + nm); else if (m.fltCat === 'MVFR') caut.push('marginal weather at ' + nm); });
+  metars.forEach(m => { const nm = APT[m.icaoId] || m.icaoId, ng = wxNoGo(m); const why = ng || (/TS/.test(m.wxString || '') ? 'thunderstorm' : ''); if (why) { const line = nm + ': ' + why; nogo.push(line); bad.push({ m, why, line }); } else if (m.fltCat === 'MVFR') caut.push('marginal weather at ' + nm); });
   (tafs || []).forEach(t => { const nm = APT[t.icaoId] || t.icaoId; (t.fcsts || []).forEach(f => { if (f.timeTo < nowS || f.timeFrom > nowS + RT.hoursNoGo * 3600) return; const ng = wxNoGo(f); if (ng) nogo.push(nm + ' forecast: ' + ng); else if (/TS/.test(f.wxString || '')) nogo.push('thunderstorms forecast at ' + nm); else if (tafCat(f) === 'MVFR') caut.push('marginal weather forecast at ' + nm); }); });
   let radarNote = '';
   if (radar && radar.ok) { if (radar.strongNear) nogo.push('strong radar echo (storm) within ' + RT.strongNoGoNm + ' nm of the route'); else if (radar.near) caut.push('rain on radar within ' + RT.anyCautionNm + ' nm of the route'); if (!radar.strongNear && radar.strongWide) caut.push('strong radar echo within ' + RT.strongCautionNm + ' nm of the route'); }
   else radarNote = 'Radar could not be read, so storms on radar were not checked. Look at the radar layer.';
   const u = a => a.filter((x, i) => a.indexOf(x) === i);
-  return { level: nogo.length ? 'NOGO' : (caut.length ? 'CAUTION' : 'GO'), nogo: u(nogo), caut: u(caut), radarNote };
+  return { level: nogo.length ? 'NOGO' : (caut.length ? 'CAUTION' : 'GO'), nogo: u(nogo), caut: u(caut), bad, radarNote };
 }
 const VSTYLE = { GO: ['GOOD WEATHER - GO', '#00c853', '#04210f', ''], CAUTION: ['CAUTION WEATHER', '#ffd600', '#2b2300', ''], NOGO: ['BAD WEATHER - NO GO', '#ff1744', '#fff', 'redflash'] };
 let lastLevel = null, lastMode = null;
@@ -1081,7 +1090,7 @@ async function tripGo(refresh, mode) {
   const mets = (window._metars || []).filter(m => near.indexOf(m.icaoId) >= 0);
   const v = verdict(fc.map(r => r.status === 'fulfilled' ? r.value : null), mets, tafArr, radar, spots.map(x => x[0].toLowerCase())), st = VSTYLE[v.level];
   const big = '<div class="' + st[3] + '" style="background:' + st[1] + ';color:' + st[2] + ';font-weight:900;font-size:26px;text-align:center;padding:14px 8px;border-radius:10px;margin:6px 0;letter-spacing:.5px">' + st[0] + '</div>';
-  const why = (v.nogo.length ? '<div style="font-weight:800;color:#ff6b81">' + v.nogo.map(esc).join('<br>') + '</div>' : '') + (v.caut.length ? '<div style="font-weight:700;color:#ffd600">' + v.caut.map(esc).join('<br>') + '</div>' : '') + (!v.nogo.length && !v.caut.length ? '<div class="mut">No storms, low ceilings or fog found along the route.</div>' : '') + (v.radarNote ? '<div class="mut">' + esc(v.radarNote) + '</div>' : '') + (fc.every(r => r.status !== 'fulfilled') ? '<div class="mut">General forecast unavailable, so this rating uses airport weather and radar only.</div>' : '') + (tafFail ? '<div class="mut">Airport forecasts unavailable.</div>' : '');
+  const why = (v.nogo.length ? '<div style="font-weight:800;color:#ff6b81">' + v.nogo.map(x => { const b = v.bad.find(y => y.line === x); return b ? stamp(b.m) + '<br>' + esc(b.why) : esc(x); }).join('<br>') + '</div>' : '') + (v.caut.length ? '<div style="font-weight:700;color:#ffd600">' + v.caut.map(esc).join('<br>') + '</div>' : '') + (!v.nogo.length && !v.caut.length ? '<div class="mut">No storms, low ceilings or fog found along the route.</div>' : '') + (v.radarNote ? '<div class="mut">' + esc(v.radarNote) + '</div>' : '') + (fc.every(r => r.status !== 'fulfilled') ? '<div class="mut">General forecast unavailable, so this rating uses airport weather and radar only.</div>' : '') + (tafFail ? '<div class="mut">Airport forecasts unavailable.</div>' : '');
   tripLine.setStyle({ color: v.level === 'GO' ? '#00c853' : v.level === 'CAUTION' ? '#ffd600' : '#ff1744', weight: 5, dashArray: null });
   const rb = $('routeBar'); rb.style.cssText = 'display:block;text-align:center;font-weight:900;font-size:20px;padding:8px;background:' + st[1] + ';color:' + st[2]; rb.className = st[3]; rb.textContent = label.toUpperCase() + ' ' + A.n + ' TO ' + B.n + ': ' + st[0];
   if (lastLevel && lastLevel !== v.level && v.level === 'NOGO' && lastMode === mode) { toast('BAD WEATHER - NO GO on route', true, 'yelp'); } else if (lastLevel && lastLevel !== v.level) toast('Route weather now: ' + st[0], v.level !== 'GO');
@@ -1269,7 +1278,7 @@ function drawMissions() {
     else if (S.leg) { const live = fx && fx.alt != null && !fx.ground ? Math.round(fx.alt) : S.lastAlt; bits.push('<span class="chip" style="border-color:' + f.color + '"><b>' + esc(f.name) + '</b> <span style="color:#4ade80">AIRBORNE ' + dur(now - S.leg.start) + '</span> ' + (live ? live.toLocaleString() + ' ft' : '') + (fx && fx.gs != null ? ' &middot; ' + Math.round(fx.gs) + ' kt' : '') + '</span>'); }
     else { const st = S.stop; bits.push('<span class="chip" style="border-color:' + f.color + '"><b>' + esc(f.name) + '</b> ' + (st.kind === 'hospital' ? '<span style="color:#ffb14a">AT HOSPITAL ' + dur(now - st.start) + '</span>' : st.kind === 'pickup' ? 'PICKUP ' + dur(now - st.start) : (st.unconf ? 'NO SIGNAL, landing not confirmed ' : 'ON GROUND ') + dur(now - st.start)) + '</span>'); } });
   const ms = window._metars || [], ng = ms.filter(m => wxNoGo(m)), ct = ms.filter(m => !wxNoGo(m) && cautionOf(m));
-  if (ms.length) bits.push(ng.length ? '<span class="chip" style="background:#7a1020;border-color:#ff6b81">NO GO ' + esc(ng.map(m => m.icaoId).join(' ')) + '</span>' : ct.length ? '<span class="chip" style="background:#6b5300;border-color:#fbbf24">CAUTION ' + esc(ct.map(m => m.icaoId).join(' ')) + '</span>' : '<span class="chip" style="border-color:#4ade80;color:#4ade80">Airport weather good</span>');
+  if (ms.length) bits.push(ng.length ? '<span class="chip" style="background:#7a1020;border-color:#ff6b81">NO GO ' + esc(ng.map(m => m.icaoId + (m.obsTime ? ' ' + hhmm(m.obsTime) : '') + (isOld(m) ? ' OLD' : '')).join(', ')) + '</span>' : ct.length ? '<span class="chip" style="background:#6b5300;border-color:#fbbf24">CAUTION ' + esc(ct.map(m => m.icaoId).join(' ')) + '</span>' : '<span class="chip" style="border-color:#4ade80;color:#4ade80">Airport weather good</span>');
   const wl = (window._watch || { out: [] }).out, wr = wl.filter(x => x.red).length; if (wl.length) bits.unshift('<span class="chip" style="background:' + (wr ? '#7a1020;border-color:#ff6b81' : '#6b5300;border-color:#fbbf24') + '">Traffic: ' + esc(wl[0].f.short + ' and ' + wl[0].id) + ' ' + wl[0].d.toFixed(1) + ' nm' + (wl.length > 1 ? ' +' + (wl.length - 1) : '') + '</span>');
   $('msnRibbon').innerHTML = (bits.join('') || '<span class="mut">No aircraft active</span>') + '<span class="chip detbtn">' + ($('msnPanel').classList.contains('open') ? 'CLOSE &#9652;' : 'DETAILS &#9662;') + '</span>';
   $('evLog').innerHTML = evLog.slice(0, 40).map(e => '<div style="border-left:5px solid ' + (EV_COL[e.type] || '#888') + ';padding:2px 8px;margin-bottom:3px;background:var(--panel2);border-radius:6px"><b style="color:' + (EV_COL[e.type] || '#ccc') + '">' + esc(e.type) + '</b> ' + esc(e.name) + ' <span class="mut">' + clk(e.t) + '</span><br>' + esc(e.place || '') + (e.alt !== '' && e.alt != null ? ' &middot; ' + Number(e.alt).toLocaleString() + ' ft' : '') + (e.gs !== '' && e.gs != null ? ' &middot; ' + e.gs + ' kt' : '') + (e.note ? ' <span class="mut">(' + esc(e.note) + ')</span>' : '') + '</div>').join('') || '<div class="mut">No events yet. They are logged while this page is open.</div>';
