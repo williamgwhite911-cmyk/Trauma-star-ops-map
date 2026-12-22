@@ -208,8 +208,8 @@ body.full #onbBar.on{position:fixed;top:62px;left:8px;right:8px;margin:0;z-index
 </div></div>
 <div id="areaDlg">
    <div class="card" id="areaCard" style="margin:0"><h2>Map details <span class="sp"></span><button class="btn" id="areaClose" style="font-size:16px;padding:8px 14px">Close</button></h2>
-     <label class="row" style="margin:3px 0"><input type="checkbox" id="arBases" checked> Base areas (shaded, 50 nm)</label>
-     <label class="row" style="margin:3px 0"><input type="checkbox" id="arRings" checked> Distance rings (25, 50, 100 nm)</label>
+     <label class="row" style="margin:3px 0"><input type="checkbox" id="arBases" checked> Base areas (shaded, 50 miles)</label>
+     <label class="row" style="margin:3px 0"><input type="checkbox" id="arRings" checked> Distance rings (25, 50, 100 miles)</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arCounties"> County lines</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arAir"> Airspace (Class B, C, D)</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arSua"> Restricted and military areas</label>
@@ -262,7 +262,7 @@ body.full #onbBar.on{position:fixed;top:62px;left:8px;right:8px;margin:0;z-index
    <div class="card" id="watchCard"><h2>Traffic near our helicopters</h2><div id="watchOut" class="mut">No helicopter airborne.</div></div>
    <div class="card" id="sceneCard" style="display:none"><h2>Scene point</h2><div id="sceneInfo"></div></div>
    <div class="card" id="wx"><h2>Airport weather</h2><div id="minsBox"></div><div id="metars" class="mut">Loading</div></div>
-   <div class="card" id="tfCard"><h2>Aircraft in the area <span class="sp"></span><select id="tfFilter"><option value="all">All</option><option value="heli">Helicopters</option><option value="mil">Military</option><option value="near">Within 25 nm of map center</option></select></h2>
+   <div class="card" id="tfCard"><h2>Aircraft in the area <span class="sp"></span><select id="tfFilter"><option value="all">All</option><option value="heli">Helicopters</option><option value="mil">Military</option><option value="near">Within 25 miles of map center</option></select></h2>
      <div id="tfList" class="mut">Loading</div></div>
    <div class="card dispatch-only"><h2>Airport cameras</h2>
      <div class="mut">Live camera images cannot be embedded here. Open the FAA camera map in a new tab:</div>
@@ -300,6 +300,7 @@ const PADS = [
 const METAR_IDS = ['KEYW', 'KMTH', 'KTMB', 'KHST', 'KMIA'];
 /* ---------- helpers ---------- */
 const $ = id => document.getElementById(id);
+const SMI = 1.15078;   // distances are worked in nautical miles (speeds are in knots) and shown in statute miles
 const R_NM = 3440.065, rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
 function dist(a, b) { const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]); const x = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2; return 2 * R_NM * Math.asin(Math.sqrt(x)); }
 function move(ll, trackDeg, nm) { const d = nm / R_NM, t = rad(trackDeg), la = rad(ll[0]), lo = rad(ll[1]); const la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(t)); const lo2 = lo + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2)); return [deg(la2), deg(lo2)]; }
@@ -340,11 +341,11 @@ padLabels(true);
 function brg(a, b) { const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0])), x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1])); return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; }
 function sceneInfo() {
   if (!sceneLL) return; $('sceneCard').style.display = 'block';
-  const rows = [], row = (n, ll, kt) => { const d = dist(ll, sceneLL); rows.push('<tr><td>' + esc(n) + '</td><td>' + d.toFixed(1) + ' nm</td><td>' + String(Math.round(brg(ll, sceneLL))).padStart(3, '0') + '\u00b0</td><td>' + (kt ? Math.round(d / kt * 60) + ' min' : '') + '</td></tr>'); };
+  const rows = [], row = (n, ll, kt) => { const d = dist(ll, sceneLL); rows.push('<tr><td>' + esc(n) + '</td><td>' + (d * SMI).toFixed(1) + ' mi</td><td>' + String(Math.round(brg(ll, sceneLL))).padStart(3, '0') + '\u00b0</td><td>' + (kt ? Math.round(d / kt * 60) + ' min' : '') + '</td></tr>'); };
   const bs = getBases(); if (bs.NORTH) row('North base', bs.NORTH, 140); if (bs.SOUTH) row('South base', bs.SOUTH, 140);
   FLEET.forEach(f => { const p = curPos(AC[f.tail], Date.now()); if (p) row(f.name, p, 140); });
   let nh = null; PADS.forEach(p => { const d = dist(p.ll, sceneLL); if (!nh || d < nh.d) nh = { d, p }; });
-  $('sceneInfo').innerHTML = '<table style="width:100%;font-size:12px"><tr class="mut"><td>From</td><td>Dist</td><td>Bearing to scene</td><td>At 140 kt</td></tr>' + (rows.join('') || '<tr><td colspan=4 class="mut">Set a base or wait for an aircraft position.</td></tr>') + '</table>' + (nh ? '<div style="margin-top:6px;font-size:12px">Nearest hospital: <b>' + esc(nh.p.n) + '</b>, ' + nh.d.toFixed(1) + ' nm, bearing ' + String(Math.round(brg(sceneLL, nh.p.ll))).padStart(3, '0') + '\u00b0 from scene</div>' : '') + '<div class="mut" style="font-size:11px;margin-top:4px">Straight-line estimates only.</div>';
+  $('sceneInfo').innerHTML = '<table style="width:100%;font-size:12px"><tr class="mut"><td>From</td><td>Dist</td><td>Bearing to scene</td><td>At 140 kt</td></tr>' + (rows.join('') || '<tr><td colspan=4 class="mut">Set a base or wait for an aircraft position.</td></tr>') + '</table>' + (nh ? '<div style="margin-top:6px;font-size:12px">Nearest hospital: <b>' + esc(nh.p.n) + '</b>, ' + (nh.d * SMI).toFixed(1) + ' mi, bearing ' + String(Math.round(brg(sceneLL, nh.p.ll))).padStart(3, '0') + '\u00b0 from scene</div>' : '') + '<div class="mut" style="font-size:11px;margin-top:4px">Straight-line estimates only.</div>';
 }
 let sceneMarker = null, sceneLL = null, placing = null;
 map.on('click', e => {
@@ -540,7 +541,7 @@ function render() {
       const tw = typeof etaNow !== 'undefined' && etaNow && etaNow.f === f ? dests.find(d => d.n === etaNow.B.n) : null, cur = a.target || (tw ? tw.id : '') || (dests.length ? nearest(a, dests, now) : ''), dest = dests.find(d => d.id === cur) || dests[0];
       h += '<div class="row"><select data-t="' + f.tail + '">' + dests.map(d => '<option value="' + d.id + '"' + (d.id === cur ? ' selected' : '') + '>' + esc(d.n) + '</option>').join('') + '</select><button class="btn" data-center="' + f.tail + '">Find</button></div>';
       const e = etaText(a, dest, now);
-      if (e) h += '<div class="row"><div class="eta">' + e.d.toFixed(1) + ' nm <small>straight line</small></div><div class="eta">' + Math.max(1, Math.round(e.min)) + ' min <small>' + (e.assumed ? 'at ' + CONFIG.cruiseKt + ' kt assumed' : 'at current speed') + '</small></div></div>';
+      if (e) h += '<div class="row"><div class="eta">' + (e.d * SMI).toFixed(1) + ' mi <small>straight line</small></div><div class="eta">' + Math.max(1, Math.round(e.min)) + ' min <small>' + (e.assumed ? 'at ' + CONFIG.cruiseKt + ' kt assumed' : 'at current speed') + '</small></div></div>';
       h += '<div class="mut">source ' + esc(a.src) + (fx.sq ? ' &middot; squawk ' + esc(fx.sq) : '') + '</div>';
     }
     el.innerHTML = h;
@@ -587,14 +588,14 @@ function watchList(now) {
 function drawWatch() {
   const now = Date.now(), w = watchList(now); layWatch.clearLayers(); window._watch = w;
   const rel = x => x.dv == null ? 'altitude not reported' : Math.abs(x.dv) < 100 ? 'same altitude' : Math.round(Math.abs(x.dv) / 100) * 100 + ' ft ' + (x.dv > 0 ? 'above' : 'below');
-  const say = x => x.conv ? (x.t < .2 ? 'close now' : 'closest in ' + (x.t < 1 ? 'under 1 min' : Math.round(x.t) + ' min') + ', about ' + x.cpa.toFixed(1) + ' nm apart') : 'flying the same way';
+  const say = x => x.conv ? (x.t < .2 ? 'close now' : 'closest in ' + (x.t < 1 ? 'under 1 min' : Math.round(x.t) + ' min') + ', about ' + (x.cpa * SMI).toFixed(1) + ' mi apart') : 'flying the same way';
   const show = w.out.slice(0, 6);
-  $('watchOut').innerHTML = (show.map(x => '<div class="w' + (x.red ? ' red' : '') + '" data-ll="' + x.ll.join() + '"><b>' + esc(x.f.short) + ' and ' + esc(x.id) + '</b>' + (x.type && x.type !== 'ours' ? ' <span class="mut">' + esc(x.type) + '</span>' : '') + '<br>' + (x.conv ? '<b style="color:' + (x.red ? '#ff6b81' : '#fbbf24') + '">CONVERGING</b> ' : '<b>SAME DIRECTION</b> ') + esc(say(x)) + '<br><span class="mut">' + x.d.toFixed(1) + ' nm ' + compass(x.b) + ', ' + rel(x) + '</span></div>').join('') || (w.up.length ? (w.gaps.length < w.up.length ? 'No broadcasting traffic on a similar or converging path.' : '') : 'No helicopter airborne.')) +
+  $('watchOut').innerHTML = (show.map(x => '<div class="w' + (x.red ? ' red' : '') + '" data-ll="' + x.ll.join() + '"><b>' + esc(x.f.short) + ' and ' + esc(x.id) + '</b>' + (x.type && x.type !== 'ours' ? ' <span class="mut">' + esc(x.type) + '</span>' : '') + '<br>' + (x.conv ? '<b style="color:' + (x.red ? '#ff6b81' : '#fbbf24') + '">CONVERGING</b> ' : '<b>SAME DIRECTION</b> ') + esc(say(x)) + '<br><span class="mut">' + (x.d * SMI).toFixed(1) + ' mi ' + compass(x.b) + ', ' + rel(x) + '</span></div>').join('') || (w.up.length ? (w.gaps.length < w.up.length ? 'No broadcasting traffic on a similar or converging path.' : '') : 'No helicopter airborne.')) +
     w.gaps.map(g => '<div style="color:#ffb14a">Not checked. ' + esc(g) + '</div>').join('') + '<div class="mut" style="font-size:11px;margin-top:4px">Awareness only, not collision avoidance. Positions are seconds old, and aircraft without ADS-B are not shown.</div>';
   show.forEach(x => { const col = x.red ? '#ff3b57' : '#fbbf24';
     L.polyline([x.own, x.ll], { color: col, weight: x.red ? 3 : 2, dashArray: x.conv ? null : '4 6', interactive: false }).addTo(layWatch);
-    L.circleMarker(x.ll, { radius: 14, color: col, weight: 3, fill: false, interactive: false }).addTo(layWatch).bindTooltip(esc(x.id) + ' ' + x.d.toFixed(1) + ' nm, ' + rel(x), { permanent: true, direction: 'bottom', offset: [0, 12], className: 'basetip' });
-    if (x.red) { const key = x.f.tail + x.id; if (!wToast[key] || now - wToast[key] > 300000) toast('TRAFFIC: ' + x.id + ' converging with ' + x.f.name + ', ' + x.d.toFixed(1) + ' nm, ' + rel(x), true); wToast[key] = now; } });
+    L.circleMarker(x.ll, { radius: 14, color: col, weight: 3, fill: false, interactive: false }).addTo(layWatch).bindTooltip(esc(x.id) + ' ' + (x.d * SMI).toFixed(1) + ' mi, ' + rel(x), { permanent: true, direction: 'bottom', offset: [0, 12], className: 'basetip' });
+    if (x.red) { const key = x.f.tail + x.id; if (!wToast[key] || now - wToast[key] > 300000) toast('TRAFFIC: ' + x.id + ' converging with ' + x.f.name + ', ' + (x.d * SMI).toFixed(1) + ' mi, ' + rel(x), true); wToast[key] = now; } });
 }
 $('watchOut').onclick = e => { const d = e.target.closest('.w'); if (d) map.setView(d.dataset.ll.split(',').map(Number), Math.max(map.getZoom(), 11)); };
 let tBusy = false, tData = []; const tStore = {};
@@ -625,10 +626,10 @@ function drawTraffic() {
 function drawTrafficList() {
   const f = $('tfFilter').value, c = map.getCenter(), cc = [c.lat, c.lng];
   let rows = tData.map(a => Object.assign({ d: dist(cc, [a.lat, a.lon]) }, a));
-  if (f === 'heli') rows = rows.filter(a => a.heli); else if (f === 'mil') rows = rows.filter(a => a.mil); else if (f === 'near') rows = rows.filter(a => a.d <= 25);
+  if (f === 'heli') rows = rows.filter(a => a.heli); else if (f === 'mil') rows = rows.filter(a => a.mil); else if (f === 'near') rows = rows.filter(a => a.d * SMI <= 25);
   rows.sort((a, b) => a.d - b.d);
   const total = rows.length; rows = rows.slice(0, 40);
-  $('tfList').innerHTML = rows.length ? '<table class="tf"><tr><th>Tail / ID</th><th>Type</th><th>Alt</th><th>kt</th><th>nm</th></tr>' + rows.map(a => '<tr class="go" data-ll="' + a.lat + ',' + a.lon + '"><td><b>' + esc(a.id) + '</b>' + (a.mil ? ' <span style="color:#ff9d5c">MIL</span>' : '') + '</td><td>' + esc(a.type || '') + '</td><td>' + (a.alt === 'GND' ? 'GND' : (a.alt == null ? '--' : a.alt)) + '</td><td>' + (a.gs == null ? '' : Math.round(a.gs)) + '</td><td>' + a.d.toFixed(0) + '</td></tr>').join('') + '</table><div class="mut" style="margin-top:4px">' + total + ' aircraft' + (total > 40 ? ', showing the 40 closest' : '') + ' in view. Sorted by distance from the map center. Tap a row to find it.</div>' : '<span class="mut">No aircraft match.</span>';
+  $('tfList').innerHTML = rows.length ? '<table class="tf"><tr><th>Tail / ID</th><th>Type</th><th>Alt</th><th>kt</th><th>mi</th></tr>' + rows.map(a => '<tr class="go" data-ll="' + a.lat + ',' + a.lon + '"><td><b>' + esc(a.id) + '</b>' + (a.mil ? ' <span style="color:#ff9d5c">MIL</span>' : '') + '</td><td>' + esc(a.type || '') + '</td><td>' + (a.alt === 'GND' ? 'GND' : (a.alt == null ? '--' : a.alt)) + '</td><td>' + (a.gs == null ? '' : Math.round(a.gs)) + '</td><td>' + (a.d * SMI).toFixed(0) + '</td></tr>').join('') + '</table><div class="mut" style="margin-top:4px">' + total + ' aircraft' + (total > 40 ? ', showing the 40 closest' : '') + ' in view. Sorted by distance from the map center. Tap a row to find it.</div>' : '<span class="mut">No aircraft match.</span>';
 }
 $('tfFilter').onchange = drawTrafficList;
 $('tfList').onclick = e => { const tr = e.target.closest('tr.go'); if (tr) { const ll = tr.dataset.ll.split(',').map(Number); map.setView(ll, Math.max(map.getZoom(), 11)); } };
@@ -647,7 +648,7 @@ function aircraftClass(a) {
 function fleetRoute(f) {
   const S0 = (typeof msnState !== 'undefined' && msnState[f.tail]) || null, a = S0 && S0.leg ? { from: S0.leg.from } : null, p = curPos(AC[f.tail], Date.now()), x = AC[f.tail].fix; let t = '';
   if (a && a.from) t += '<br><b>Took off from:</b> ' + esc(a.from); else if (a) t += '<br><b>Took off from:</b> not determined';
-  if (a && p && x) { const d = likelyDest(p, x.trk); t += '<br><b>Likely heading to:</b> ' + (d ? esc(d.n) + ' (' + Math.round(d.d) + ' nm, estimate from heading)' : 'no known landing site ahead'); }
+  if (a && p && x) { const d = likelyDest(p, x.trk); t += '<br><b>Likely heading to:</b> ' + (d ? esc(d.n) + ' (' + Math.round(d.d * SMI) + ' mi, estimate from heading)' : 'no known landing site ahead'); }
   return t;
 }
 function placeList() { const o = PADS.map(p => ({ n: p.n, ll: p.ll })); HELI.forEach(h => o.push({ n: h.n, ll: h.ll })); Object.keys(APT_LL).forEach(k => o.push({ n: APT[k], ll: APT_LL[k] })); const b = getBases(); if (b.NORTH) o.push({ n: BASE_NAME.NORTH, ll: b.NORTH }); if (b.SOUTH) o.push({ n: BASE_NAME.SOUTH, ll: b.SOUTH }); return o; }
@@ -786,10 +787,10 @@ function drawBases() {
     const isSel = !u || (u === 'S' ? k === 'SOUTH' : k === 'NORTH'), inTrip = ab.some(x => x && dist(x.ll, ll) <= 1.5);
     if (!isSel && !inTrip) return;
     L.circleMarker(ll, { radius: 7, color: '#fff', weight: 2, fillColor: c, fillOpacity: 1 }).addTo(layBases).bindTooltip(BASE_NAME[k] || (k + ' base'), NM.bases ? { permanent: true, direction: 'top', className: 'basetip' } : { direction: 'top' });
-    if ($('arBases').checked) L.circle(ll, { radius: 50 * 1852, color: c, weight: 1, fillColor: c, fillOpacity: .07, interactive: false }).addTo(layBases);
-    if ($('arRings').checked) [25, 50, 100].forEach(nm => {
-      L.circle(ll, { radius: nm * 1852, color: c, weight: 1.5, dashArray: '6 6', fill: false, interactive: false }).addTo(layRings);
-      L.marker(move(ll, 0, nm), { interactive: false, icon: L.divIcon({ className: '', iconSize: [40, 14], iconAnchor: [20, 7], html: '<span class="tl" style="left:0;top:0;color:' + c + '">' + nm + ' nm</span>' }) }).addTo(layRings);
+    if ($('arBases').checked) L.circle(ll, { radius: 50 * 1609.34, color: c, weight: 1, fillColor: c, fillOpacity: .07, interactive: false }).addTo(layBases);
+    if ($('arRings').checked) [25, 50, 100].forEach(mi => {
+      L.circle(ll, { radius: mi * 1609.34, color: c, weight: 1.5, dashArray: '6 6', fill: false, interactive: false }).addTo(layRings);
+      L.marker(move(ll, 0, mi / SMI), { interactive: false, icon: L.divIcon({ className: '', iconSize: [40, 14], iconAnchor: [20, 7], html: '<span class="tl" style="left:0;top:0;color:' + c + '">' + mi + ' mi</span>' }) }).addTo(layRings);
     });
   });
   if (!Object.keys(b).length) $('areaMsg').textContent = 'No bases set yet. Tap a Set base button, then tap the map where that base is.';
@@ -904,7 +905,7 @@ const driveCache = {}; let tsSeq = 0;
 function tripStats() {
   const pts = tripPoints(), A = pts[+$('tpFrom').value], B = pts[+$('tpTo').value], box = $('tripStats'); if (!A || !B || !box) return;
   const chainMode = window._tripMode === 'chain', nm = chainMode ? pathLen(chainPath(A.ll, B.ll)) : dist(A.ll, B.ll), sm = nm * 1.15078, ft = nm / CONFIG.cruiseKt * 60, key = A.ll.join() + '|' + B.ll.join(), me = ++tsSeq, lab = chainMode ? ' &middot; island chain' : ' &middot; direct';
-  const draw = d => { box.innerHTML = '<div class="st"><small>NAUTICAL MILES' + lab + '</small><b>' + nm.toFixed(1) + ' nm</b></div><div class="st"><small>STATUTE MILES</small><b>' + sm.toFixed(1) + ' mi</b></div><div class="st"><small>FLIGHT TIME at ' + CONFIG.cruiseKt + ' kt</small><b>' + hmin(ft) + '</b></div><div class="st"><small>DRIVE TIME' + (d ? (d.est ? ' (estimate)' : ' (road)') : '') + '</small><b>' + (d ? hmin(d.min) : '...') + '</b>' + (d ? '<small>' + d.mi.toFixed(0) + ' road mi</small>' : '') + '</div>'; };
+  const draw = d => { box.innerHTML = '<div class="st"><small>MILES' + lab + '</small><b>' + sm.toFixed(1) + ' mi</b></div><div class="st"><small>FLIGHT TIME at ' + CONFIG.cruiseKt + ' kt</small><b>' + hmin(ft) + '</b></div><div class="st"><small>DRIVE TIME' + (d ? (d.est ? ' (estimate)' : ' (road)') : '') + '</small><b>' + (d ? hmin(d.min) : '...') + '</b>' + (d ? '<small>' + d.mi.toFixed(0) + ' road mi</small>' : '') + '</div>'; };
   if (driveCache[key]) return draw(driveCache[key]);
   draw(null);
   const est = { min: nm * 1.15078 * 1.3 / 50 * 60, mi: nm * 1.15078 * 1.3, est: true };
@@ -948,7 +949,7 @@ function rateGo(now) {
   const v = verdict([], mets, g.tafs || [], g.radar, []); out.nogo = v.nogo.slice(); out.caut = v.caut.slice(); out.bad = v.bad.slice();
   mets.forEach(m => { const c = cautionOf(m); if (c && !wxNoGo(m)) out.caut.push((APT[m.icaoId] || m.icaoId) + ': ' + c); });
   if (fresh(sB) && !wxNoGo(sB.m)) { const late = wxNoGo(Object.assign({}, sB.m, { timeFrom: lv / 1000 })); if (late) { const line = 'landing after dark, below night minimums: ' + late; out.nogo.push(line); out.bad.push({ m: sB.m, why: line, line }); } }
-  if (g.ltg) { if (g.ltg.near <= 10) out.nogo.push('lightning within 10 nm of the route'); else if (g.ltg.near <= 25) out.caut.push('lightning within 25 nm of the route'); }
+  if (g.ltg) { if (g.ltg.near <= 10) out.nogo.push('lightning within 12 mi of the route'); else if (g.ltg.near <= 25) out.caut.push('lightning within 29 mi of the route'); }
   if (!minsAt(now).night && minsAt(lv).night) out.caut.push('landing after dark, night minimums apply');
   const rv = window._routeV; if (rv && rv.key === g.key && now - rv.t < 600000) { const live = mets.map(m => m.icaoId), extra = rv.v.bad.filter(b => live.indexOf(b.m.icaoId) < 0), seen = rv.v.bad.filter(b => live.indexOf(b.m.icaoId) >= 0).map(b => b.line); out.bad.push(...extra); out.nogo.push(...rv.v.nogo.filter(x => seen.indexOf(x) < 0)); out.caut.push(...rv.v.caut); }   // an airport already rated above uses its newest reading only
   const okRadar = g.radar && g.radar.ok; if (!okRadar) out.miss.push('radar'); if (!g.ltg) out.miss.push('lightning'); if (!g.tafs) out.miss.push('airport forecasts');
@@ -962,7 +963,7 @@ function drawGo() {
   const r = rateGo(now); if (!r) return; const word = { NOGO: 'NO GO', CAUTION: 'CAUTION', GO: 'GO', NONE: 'NOT RATED', WAIT: 'CHECKING' }[r.level];
   const sun = nextSun(-6, now), set = nextSun(-.833, now), w = r.wind && r.wind.m, cd = t => hmin((t - now) / 60000);
   const sunTx = sun ? (sun.up ? (set && set.up ? 'Sunset ' + hm(set.t) + ', ' : '') + 'night in ' + cd(sun.t) + ' (' + hm(sun.t) + ')' : 'NIGHT, day in ' + cd(sun.t) + ' (' + hm(sun.t) + ')') : '';
-  const windTx = w && w.wspd != null ? 'Landing wind ' + (w.wspd === 0 ? 'calm' : (typeof w.wdir === 'number' ? String(w.wdir).padStart(3, '0') + '\u00b0' : 'variable') + ' at ' + w.wspd + (w.wgst ? ' gusting ' + w.wgst : '') + ' kt') + ' (' + w.icaoId + ', ' + r.wind.d.toFixed(0) + ' nm away, ' + (isFinite(obsMin(w)) ? Math.max(0, Math.round(obsMin(w))) + ' min ago' : 'time unknown') + ')' : 'Landing wind: no report nearby';
+  const windTx = w && w.wspd != null ? 'Landing wind ' + (w.wspd === 0 ? 'calm' : (typeof w.wdir === 'number' ? String(w.wdir).padStart(3, '0') + '\u00b0' : 'variable') + ' at ' + w.wspd + (w.wgst ? ' gusting ' + w.wgst : '') + ' kt') + ' (' + w.icaoId + ', ' + (r.wind.d * SMI).toFixed(0) + ' mi away, ' + (isFinite(obsMin(w)) ? Math.max(0, Math.round(obsMin(w))) + ' min ago' : 'time unknown') + ')' : 'Landing wind: no report nearby';
   const proof = r.bad.map(b => '<span class="proof">' + stamp(b.m) + ' ' + esc(b.why) + '</span>').join(''), isBad = r.bad.map(b => b.line), why = r.nogo.concat(r.caut).filter(x => isBad.indexOf(x) < 0), first = why[0] || (r.level === 'GO' ? 'weather meets minimums' : '');
   el.className = r.level; el.innerHTML = '<span class="lv">' + word + '</span>' + proof + (first && !goOpen ? '<span class="it">' + esc(first) + (why.length > 1 ? ' +' + (why.length - 1) + ' more' : '') + '</span>' : '') + '<span class="it">' + esc(sunTx) + '</span><span class="it">' + esc(windTx) + '</span>' +
     (r.miss.length ? '<span class="it">Not checked: ' + esc(r.miss.join(', ')) + '</span>' : '') +
@@ -979,11 +980,11 @@ function liveEta(now) {
   if (!f) { if (!up.length) return { B, msg: 'No helicopter airborne' }; const to = up.filter(x => offTrack(x, B, now) <= 60); if (up.length === 1) f = up[0]; else if (to.length === 1) f = to[0]; else return { B, msg: up.length + ' airborne: tap to choose one' }; }
   const a = AC[f.tail], st = status(a, now), ll = curPos(a, now); if (!ll) return { f, B, msg: 'no position yet' };
   const d = dist(ll, B.ll), gs = a.fix.gs;
-  if (st.k === 'gnd') return { f, B, d, msg: d <= 1.5 ? 'landed' : 'on the ground, ' + d.toFixed(0) + ' nm away' };
+  if (st.k === 'gnd') return { f, B, d, msg: d <= 1.5 ? 'landed' : 'on the ground, ' + (d * SMI).toFixed(0) + ' mi away' };
   if (st.k !== 'air') return { f, B, d, msg: st.label + ', no live ETA' };
   if (d <= 1.5) return { f, B, d, msg: 'arriving' };
-  if (gs == null || gs < 40) return { f, B, d, msg: 'too slow to estimate, ' + d.toFixed(0) + ' nm away' };
-  if (offTrack(f, B, now) > 60) return { f, B, d, msg: 'not heading there now, ' + d.toFixed(0) + ' nm away' };
+  if (gs == null || gs < 40) return { f, B, d, msg: 'too slow to estimate, ' + (d * SMI).toFixed(0) + ' mi away' };
+  if (offTrack(f, B, now) > 60) return { f, B, d, msg: 'not heading there now, ' + (d * SMI).toFixed(0) + ' mi away' };
   return { f, B, d, gs, min: d / gs * 60 };
 }
 function offTrack(f, B, now) { const a = AC[f.tail], ll = curPos(a, now); if (!ll || a.fix.trk == null) return 0; return Math.abs((brg(ll, B.ll) - a.fix.trk + 540) % 360 - 180); }
@@ -991,7 +992,7 @@ function drawEta() {
   const now = Date.now(), e = etaNow = liveEta(now), el = $('liveEta'); if (!e) { el.innerHTML = ''; return; }
   const who = '<small>LIVE ETA' + (e.f ? ' &middot; ' + esc(e.f.name) : '') + ' to ' + esc(e.B.n) + '</small>';
   el.classList.toggle('off', e.min == null);
-  el.innerHTML = who + (e.min == null ? '<b>' + esc(e.msg) + '</b>' : '<b>' + hmin(e.min) + '</b><b>' + hm(now + e.min * 60000) + '</b><small>' + e.d.toFixed(0) + ' nm at ' + Math.round(e.gs) + ' kt, straight line</small>') + '<small style="margin-left:auto">' + (etaPick ? 'tap to change' : 'auto, tap to change') + '</small>';
+  el.innerHTML = who + (e.min == null ? '<b>' + esc(e.msg) + '</b>' : '<b>' + hmin(e.min) + '</b><b>' + hm(now + e.min * 60000) + '</b><small>' + (e.d * SMI).toFixed(0) + ' mi at ' + Math.round(e.gs) + ' kt, straight line</small>') + '<small style="margin-left:auto">' + (etaPick ? 'tap to change' : 'auto, tap to change') + '</small>';
 }
 $('liveEta').onclick = () => { const o = [''].concat(FLEET.map(f => f.tail)); etaPick = o[(o.indexOf(etaPick) + 1) % o.length]; try { localStorage.setItem('opsmapEtaAc', etaPick); } catch (e) {} drawEta(); };
 let tripSel = (function () { try { return JSON.parse(localStorage.getItem('opsmapTrip') || '{}') || {}; } catch (e) { return {}; } })();
@@ -1097,7 +1098,7 @@ function verdict(fcs, metars, tafs, radar, names) {
   metars.forEach(m => { const nm = APT[m.icaoId] || m.icaoId, ng = wxNoGo(m); const why = ng || (/TS/.test(m.wxString || '') ? 'thunderstorm' : ''); if (why) { const line = nm + ': ' + why; nogo.push(line); bad.push({ m, why, line }); } else if (m.fltCat === 'MVFR') caut.push('marginal weather at ' + nm); });
   (tafs || []).forEach(t => { const nm = APT[t.icaoId] || t.icaoId; (t.fcsts || []).forEach(f => { if (f.timeTo < nowS || f.timeFrom > nowS + RT.hoursNoGo * 3600) return; const ng = wxNoGo(f); if (ng) nogo.push(nm + ' forecast: ' + ng); else if (/TS/.test(f.wxString || '')) nogo.push('thunderstorms forecast at ' + nm); else if (tafCat(f) === 'MVFR') caut.push('marginal weather forecast at ' + nm); }); });
   let radarNote = '';
-  if (radar && radar.ok) { if (radar.strongNear) nogo.push('strong radar echo (storm) within ' + RT.strongNoGoNm + ' nm of the route'); else if (radar.near) caut.push('rain on radar within ' + RT.anyCautionNm + ' nm of the route'); if (!radar.strongNear && radar.strongWide) caut.push('strong radar echo within ' + RT.strongCautionNm + ' nm of the route'); }
+  if (radar && radar.ok) { if (radar.strongNear) nogo.push('strong radar echo (storm) within ' + Math.round(RT.strongNoGoNm * SMI) + ' mi of the route'); else if (radar.near) caut.push('rain on radar within ' + Math.round(RT.anyCautionNm * SMI) + ' mi of the route'); if (!radar.strongNear && radar.strongWide) caut.push('strong radar echo within ' + Math.round(RT.strongCautionNm * SMI) + ' mi of the route'); }
   else radarNote = 'Radar could not be read, so storms on radar were not checked. Look at the radar layer.';
   const u = a => a.filter((x, i) => a.indexOf(x) === i);
   return { level: nogo.length ? 'NOGO' : (caut.length ? 'CAUTION' : 'GO'), nogo: u(nogo), caut: u(caut), bad, radarNote };
@@ -1113,7 +1114,7 @@ async function tripGo(refresh, mode) {
   window._trip = true; $('tpGo').classList.toggle('on', mode !== 'chain'); $('tpChain').classList.toggle('on', mode === 'chain'); tripStats();
   const d = pathLen(path), mid = pointAt(path, .5), label = mode === 'chain' ? 'Island chain route' : 'Direct route';
   const mins = Math.round(d / 140 * 60), tt = mins >= 60 ? Math.floor(mins / 60) + ' HR ' + String(mins % 60).padStart(2, '0') + ' MIN' : mins + ' MIN';
-  let h = '<div style="font-size:32px;font-weight:900;text-align:center;line-height:1.15;margin:6px 0">' + Math.round(d) + ' NM<br>' + tt + '</div><div style="font-size:13px"><b>' + label + ':</b> <b>' + esc(A.n) + '</b> to <b>' + esc(B.n) + '</b>' + (mode === 'chain' ? ', following the Keys' : ', bearing ' + String(Math.round(brg(A.ll, B.ll))).padStart(3, '0') + '\u00b0, straight line') + '. Time is at 140 kt.</div>';
+  let h = '<div style="font-size:32px;font-weight:900;text-align:center;line-height:1.15;margin:6px 0">' + Math.round(d * SMI) + ' MILES<br>' + tt + '</div><div style="font-size:13px"><b>' + label + ':</b> <b>' + esc(A.n) + '</b> to <b>' + esc(B.n) + '</b>' + (mode === 'chain' ? ', following the Keys' : ', bearing ' + String(Math.round(brg(A.ll, B.ll))).padStart(3, '0') + '\u00b0, straight line') + '. Time is at 140 kt.</div>';
   if (refresh !== true) out.innerHTML = h + '<div class="mut">Loading forecast</div>';
   const spots = mode === 'chain' ? [['Takeoff', A.ll], ['One third of the way', pointAt(path, 1 / 3)], ['Two thirds of the way', pointAt(path, 2 / 3)], ['Landing', B.ll]] : [['Takeoff', A.ll], ['Midpoint', mid], ['Landing', B.ll]];
   const chk = path.concat(spots.map(x => x[1]));
@@ -1143,7 +1144,7 @@ async function tripGo(refresh, mode) {
   });
   let tf = '';
   if (near.length && !tafFail) tf = '<div style="margin-top:6px"><b>Airport forecasts near the route</b> <span class="mut">(official, TAF)</span></div>' + (tafArr.map(t => { const nowS = Date.now() / 1000; const p = (t.fcsts || []).filter(f => f.timeTo > nowS).slice(0, 4); return '<div style="margin-top:4px"><b>' + esc(APT[t.icaoId] || t.icaoId) + '</b></div>' + p.map(f => { const c = tafCat(f); const ng = wxNoGo(f); return '<div style="font-size:12px"' + (ng ? ' class="nogoBox"' : '') + '><span class="cat ' + c + '">' + c + '</span> ' + hhmm(f.timeFrom) + ' to ' + hhmm(f.timeTo) + (ng ? ' <b>Below VFR minimums: ' + esc(ng) + '</b>' : '') + ': ' + esc(plainWx(Object.assign({}, f, { obsTime: null }))) + '</div>'; }).join(''); }).join('') || '<div class="mut">No airport forecasts returned.</div>');
-  else if (!near.length) tf = '<div class="mut" style="margin-top:6px">No monitored airports within 15 nm of this route.</div>';
+  else if (!near.length) tf = '<div class="mut" style="margin-top:6px">No monitored airports within 17 miles of this route.</div>';
   out.innerHTML = h + tf + '<div class="mut" style="margin-top:6px;font-size:11px">Advisory rating from radar, forecasts and airport weather. Not a flight release. The pilot in command and approved weather sources decide whether to fly.</div>';
 }
 $('areaBtn').onclick = () => $('areaDlg').classList.toggle('open'); $('areaClose').onclick = () => $('areaDlg').classList.remove('open');
@@ -1288,7 +1289,7 @@ function altPhases(pts) {
     seg.forEach(x => { const q = r.slice(x.i, x.j + 1); out.push({ k: x.k, a: r[x.i], b: r[x.j], avg: q.reduce((t, y) => t + y[1], 0) / q.length }); });
   }); return out;
 }
-function altWhere(p) { const n = nearestPlace([p[2], p[3]], 40); if (!n) return ''; const s = n.n.replace(/^Florida Keys /, '').replace(/ International$/, ' airport').replace(/^Trauma Star South base \(LKMC helipad\)$/, 'LKMC helipad').replace(/ \(.*\)$/, ''); return n.d < 2 ? 'at ' + s : Math.round(n.d) + ' nm from ' + s; }
+function altWhere(p) { const n = nearestPlace([p[2], p[3]], 40); if (!n) return ''; const s = n.n.replace(/^Florida Keys /, '').replace(/ International$/, ' airport').replace(/^Trauma Star South base \(LKMC helipad\)$/, 'LKMC helipad').replace(/ \(.*\)$/, ''); return n.d < 2 ? 'at ' + s : Math.round(n.d * SMI) + ' mi from ' + s; }
 const ft = n => (Math.round(n / 50) * 50).toLocaleString() + ' ft', altDur = ms => ms < 60000 ? 'under a minute' : hmin(ms / 60000);
 function altLines(T) {
   let up = false; return altPhases(T.pts).map(x => { const w = altWhere(x.a), t = altDur(x.b[0] - x.a[0]), d = x.b[1] - x.a[1]; let m;
@@ -1376,7 +1377,7 @@ function drawMissions() {
     else { const st = S.stop; bits.push('<span class="chip" style="border-color:' + f.color + '"><b>' + esc(f.name) + '</b> ' + (st.kind === 'hospital' ? '<span style="color:#ffb14a">AT HOSPITAL ' + dur(now - st.start) + '</span>' : st.kind === 'pickup' ? 'PICKUP ' + dur(now - st.start) : (st.unconf ? 'NO SIGNAL, landing not confirmed ' : 'ON GROUND ') + dur(now - st.start)) + '</span>'); } });
   const ms = window._metars || [], ng = ms.filter(m => wxNoGo(m)), ct = ms.filter(m => !wxNoGo(m) && cautionOf(m));
   if (ms.length) bits.push(ng.length ? '<span class="chip" style="background:#7a1020;border-color:#ff6b81">NO GO ' + esc(ng.map(m => m.icaoId + (m.obsTime ? ' ' + hhmm(m.obsTime) : '') + (isOld(m) ? ' OLD' : '')).join(', ')) + '</span>' : ct.length ? '<span class="chip" style="background:#6b5300;border-color:#fbbf24">CAUTION ' + esc(ct.map(m => m.icaoId).join(' ')) + '</span>' : '<span class="chip" style="border-color:#4ade80;color:#4ade80">Airport weather good</span>');
-  const wl = (window._watch || { out: [] }).out, wr = wl.filter(x => x.red).length; if (wl.length) bits.unshift('<span class="chip" style="background:' + (wr ? '#7a1020;border-color:#ff6b81' : '#6b5300;border-color:#fbbf24') + '">Traffic: ' + esc(wl[0].f.short + ' and ' + wl[0].id) + ' ' + wl[0].d.toFixed(1) + ' nm' + (wl.length > 1 ? ' +' + (wl.length - 1) : '') + '</span>');
+  const wl = (window._watch || { out: [] }).out, wr = wl.filter(x => x.red).length; if (wl.length) bits.unshift('<span class="chip" style="background:' + (wr ? '#7a1020;border-color:#ff6b81' : '#6b5300;border-color:#fbbf24') + '">Traffic: ' + esc(wl[0].f.short + ' and ' + wl[0].id) + ' ' + (wl[0].d * SMI).toFixed(1) + ' mi' + (wl.length > 1 ? ' +' + (wl.length - 1) : '') + '</span>');
   $('msnRibbon').innerHTML = (bits.join('') || '<span class="mut">No aircraft active</span>') + '<span class="chip detbtn">' + ($('msnPanel').classList.contains('open') ? 'CLOSE &#9652;' : 'DETAILS &#9662;') + '</span>';
   $('evLog').innerHTML = evLog.slice(0, 40).map(e => '<div style="border-left:5px solid ' + (EV_COL[e.type] || '#888') + ';padding:2px 8px;margin-bottom:3px;background:var(--panel2);border-radius:6px"><b style="color:' + (EV_COL[e.type] || '#ccc') + '">' + esc(e.type) + '</b> ' + esc(e.name) + ' <span class="mut">' + clk(e.t) + '</span><br>' + esc(e.place || '') + (e.alt !== '' && e.alt != null ? ' &middot; ' + Number(e.alt).toLocaleString() + ' ft' : '') + (e.gs !== '' && e.gs != null ? ' &middot; ' + e.gs + ' kt' : '') + (e.note ? ' <span class="mut">(' + esc(e.note) + ')</span>' : '') + '</div>').join('') || '<div class="mut">No events yet. They are logged while this page is open.</div>';
   const startDay = new Date(); startDay.setHours(0, 0, 0, 0); const today = msnLog.filter(m => m.land >= startDay.getTime());
