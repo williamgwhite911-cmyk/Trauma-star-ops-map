@@ -214,6 +214,7 @@ body.full #onbBar.on{position:fixed;top:62px;left:8px;right:8px;margin:0;z-index
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arAir"> Airspace (Class B, C, D)</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arSua"> Restricted and military areas</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arTfr"> Temporary flight restrictions (VIP, security, hazards)</label>
+     <label class="row" style="margin:3px 0"><input type="checkbox" id="arMdfr" checked> Miami-Dade Air Rescue helicopters</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arPirep"> Pilot reports (last 3 hours)</label>
      <div id="pirepMsg" class="mut" role="status" style="font-size:12px;margin:0 0 4px 26px"></div>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arDepth"> Marine depth map</label>
@@ -262,6 +263,7 @@ body.full #onbBar.on{position:fixed;top:62px;left:8px;right:8px;margin:0;z-index
 
 
    <div class="card" id="watchCard"><h2>Traffic near our helicopters</h2><div id="watchOut" class="mut">No helicopter airborne.</div></div>
+   <div class="card" id="mdfrCard"><h2>Miami-Dade Air Rescue</h2><div id="mdfrOut" class="mut">Checking</div></div>
    <div class="card" id="sceneCard" style="display:none"><h2>Scene point</h2><div id="sceneInfo"></div></div>
    <div class="card" id="wx"><h2>Airport weather</h2><div id="minsBox"></div><div id="metars" class="mut">Loading</div></div>
    <div class="card" id="tfCard"><h2>Aircraft in the area <span class="sp"></span><select id="tfFilter"><option value="all">All</option><option value="heli">Helicopters</option><option value="mil">Military</option><option value="near">Within 25 miles of map center</option></select></h2>
@@ -606,6 +608,7 @@ function drawTraffic() {
   if (!state.traffic) { Object.keys(tMap).forEach(k => { map.removeLayer(tMap[k].m); delete tMap[k]; }); return; }
   const lab = map.getZoom() >= 9, seen = {};
   tData.forEach(a => {
+    if (mdOn() && MD[a.id]) return;   // drawn by the Miami-Dade layer
     const key = a.id + '|' + (a.hex || ''); seen[key] = 1;
     const mil = a.mil, col = mil ? '#ff8a3d' : (a.heli ? '#7ee0ff' : '#9fb4c4');
     const txt = lab ? esc(a.id) + (a.alt != null ? ' ' + (a.alt === 'GND' ? 'GND' : Math.round(a.alt / 100)) : '') : '';
@@ -676,7 +679,7 @@ async function loadTraffic() {
     // widen the search so traffic around every airborne helicopter is covered, up to 150 nm from the map center
     let rq = r; FLEET.forEach(f => { const a = AC[f.tail]; if (status(a, Date.now()).k === 'air') rq = Math.max(rq, Math.min(150, Math.ceil(dist([c.lat, c.lng], [a.fix.lat, a.fix.lon]) + 15))); });
     const o = await getJson(RELAY + '?lat=' + c.lat.toFixed(3) + '&lon=' + c.lng.toFixed(3) + '&r=' + rq, 25000);
-    const own = {}; normAdsb(o, 'public ADS-B').forEach(p => { if (!p.none) own[p.tail] = p; }); applyFixes(own);
+    const own = {}; normAdsb(o, 'public ADS-B').forEach(p => { if (!p.none) own[p.tail] = p; }); applyFixes(own); mdTake(o);
     const all = (o.ac || []).filter(a => a.lat != null && !AC[String(a.r || '').toUpperCase()]).map(a => ({
       pt: Date.now() - (a.seen_pos != null ? +a.seen_pos : +a.seen || 0) * 1000, vr: a.baro_rate != null ? +a.baro_rate : (a.geom_rate != null ? +a.geom_rate : null), hasTrk: a.track != null,
       id: String(a.r || (a.flight || '').trim() || a.hex || '?').toUpperCase(), type: a.t || '', lat: a.lat, lon: a.lon,
@@ -848,6 +851,43 @@ const layDepth = L.layerGroup([
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 10, maxZoom: 18, zIndex: 260 })
 ]);
 toggleLayer('arDepth', layDepth, null);
+/* ---- Miami-Dade Fire Rescue helicopters: public ADS-B only. Kept apart from our fleet, so they never enter our missions, turn-downs or altitude logs ---- */
+const MDFR = [{ tail: 'N911AR', n: 1 }, { tail: 'N911FD', n: 2 }, { tail: 'N911FR', n: 3 }, { tail: 'N911RA', n: 4 }], layMd = L.layerGroup(), mdMk = {}; let mdBusy = false, mdOkT = 0, mdErr = false;
+function mdOn() { return $('arMdfr').checked; }
+function mdTake(o) {
+  (o && o.ac || []).forEach(a => {
+    const f = MD[String(a.r || a.reg || '').toUpperCase()]; if (!f || a.lat == null || a.lon == null) return;
+    const t = Date.now() - (a.seen_pos != null ? +a.seen_pos : +a.seen || 0) * 1000; if (f.fix && t <= f.fix.t + 500) return;
+    f.fix = { t, lat: +a.lat, lon: +a.lon, ground: a.alt_baro === 'ground', alt: a.alt_baro === 'ground' ? 0 : a.alt_baro != null ? +a.alt_baro : null, gs: a.gs != null ? +a.gs : null, trk: a.track != null ? +a.track : null };
+  });
+}
+async function mdPoll() {
+  if (mdBusy || !mdOn() || document.hidden) return; mdBusy = true;
+  try { const o = await getJson(RELAY + '?tails=' + MDFR.map(f => f.tail).join(','), 14000); mdTake(o); mdOkT = Date.now(); mdErr = false; } catch (e) { mdErr = true; }
+  mdBusy = false; mdDraw();
+}
+function mdDraw() {
+  const now = Date.now(); if (!mdOn()) return; let html = '';
+  MDFR.forEach(f => {
+    const x = f.fix, sec = x ? Math.round((now - x.t) / 1000) : null, name = 'Air Rescue ' + f.n, show = x && sec < 1800, old = sec > CONFIG.staleSec;
+    if (!show) { if (mdMk[f.tail]) { layMd.removeLayer(mdMk[f.tail].m); delete mdMk[f.tail]; } html += '<div class="row" style="margin-top:4px"><b>' + name + '</b> <span class="mut">' + f.tail + '</span><span class="sp"></span><span class="mut">Not broadcasting</span></div>'; return; }
+    const p = [x.lat, x.lon], age = sec < 60 ? sec + ' s ago' : Math.round(sec / 60) + ' min ago', up = !x.ground && (x.gs == null || x.gs > 30 || x.alt > 300), st = old ? 'LAST SEEN ' + age : up ? 'FLYING' : 'ON THE GROUND', near = nearestPlace(p, 3);
+    const line = x.ground ? (near ? 'Near ' + near.n : 'Away from a known landing site') : (x.alt == null ? 'altitude unknown' : Math.round(x.alt).toLocaleString() + ' ft') + (x.gs != null ? ', ' + Math.round(x.gs) + ' kt' : '') + (near ? ', near ' + near.n : '');
+    let sc = ''; if (sceneLL) { const d = dist(p, sceneLL), mv = up && !old && x.gs > 60, k = mv ? x.gs : CONFIG.cruiseKt; sc = (d * SMI).toFixed(1) + ' mi to the scene point, about ' + Math.max(1, Math.round(d / k * 60)) + ' min' + (mv ? ' at current speed' : old ? ' at ' + CONFIG.cruiseKt + ' kt from where it was last seen' : ' at ' + CONFIG.cruiseKt + ' kt once airborne'); }
+    const body = '<b>' + name + '</b> ' + f.tail + ' &middot; <b>' + esc(st) + '</b><br>' + esc(line) + '<br><span class="mut">Position ' + age + '</span>' + (sc ? '<br><b>' + esc(sc) + '</b>' : '');
+    const key = [Math.round((x.trk || 0) / 5), old].join(); let o = mdMk[f.tail];
+    const icon = () => L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22], html: '<div class="hw" style="width:44px;height:44px;position:relative' + (old ? ';opacity:.5' : '') + '"><div style="width:44px;height:44px;transform:rotate(' + (x.trk || 0) + 'deg)">' + heliSvg('#ff5a5f') + '</div><div class="hlabel">AR' + f.n + '</div></div>' });
+    if (!o) { o = mdMk[f.tail] = { m: L.marker(p, { icon: icon(), title: 'Miami-Dade ' + name, zIndexOffset: 200 }).addTo(layMd), key }; o.m.bindPopup(() => '<div style="font-size:15px;font-weight:800">Miami-Dade Fire Rescue</div>' + o.body, { autoPan: false }); }
+    else { o.m.setLatLng(p); if (o.key !== key) { o.m.setIcon(icon()); o.key = key; } }
+    o.body = body; html += '<div class="mdr" data-ll="' + p.join() + '" style="margin-top:6px;padding:6px 8px;border-left:4px solid #ff5a5f;background:var(--panel2);border-radius:6px;cursor:pointer;color:var(--ink)' + (old ? ';opacity:.75' : '') + '">' + body + '</div>';
+  });
+  $('mdfrOut').innerHTML = html + (mdErr ? '<div style="color:#ffb14a;margin-top:4px">Feed not answering' + (mdOkT ? ' since ' + hhmm(mdOkT / 1000) : '') + '. Trying again.</div>' : '') + '<div class="mut" style="font-size:11px;margin-top:6px">Public tracking only. Not broadcasting can mean parked, too low, or out of receiver range. Call Miami-Dade dispatch to confirm availability.</div>';
+}
+const MD = {}; MDFR.forEach(f => { MD[f.tail] = f; });
+$('mdfrOut').onclick = e => { const r = e.target.closest('.mdr'); if (r) map.setView(r.dataset.ll.split(',').map(Number), Math.max(map.getZoom(), 10)); };
+function mdSet(first) { const on = mdOn(); $('mdfrCard').style.display = on ? '' : 'none'; if (on) { layMd.addTo(map); mdDraw(); mdPoll(); } else map.removeLayer(layMd); if (!first) { try { localStorage.setItem('opsmapMdfr', on ? '1' : '0'); } catch (e) {} drawTraffic(); } }
+try { if (localStorage.getItem('opsmapMdfr') === '0') $('arMdfr').checked = false; } catch (e) {}
+$('arMdfr').onchange = () => mdSet(); mdSet(true); setInterval(mdPoll, 15000); setInterval(mdDraw, 5000);
 /* ---- pilot reports: off until switched on in Map details. Information only, never part of the go / no-go rating ---- */
 const PIREP_URL = 'https://rlsbxdksztwezncpbdgu.supabase.co/functions/v1/pireps', layPirep = L.layerGroup(); let pirepT = null, pirepSeq = 0;
 const PR_INT = { NEG: 'none', SMTH: 'smooth', TRC: 'trace', LGT: 'light', MOD: 'moderate', SEV: 'severe', EXTRM: 'extreme', EXTM: 'extreme', HVY: 'heavy' }, PR_SKY = { SKC: 'clear', CLR: 'clear', FEW: 'few clouds', SCT: 'scattered clouds', BKN: 'broken clouds', OVC: 'overcast', OVX: 'sky obscured' };
