@@ -214,6 +214,8 @@ body.full #onbBar.on{position:fixed;top:62px;left:8px;right:8px;margin:0;z-index
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arAir"> Airspace (Class B, C, D)</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arSua"> Restricted and military areas</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arTfr"> Temporary flight restrictions (VIP, security, hazards)</label>
+     <label class="row" style="margin:3px 0"><input type="checkbox" id="arPirep"> Pilot reports (last 3 hours)</label>
+     <div id="pirepMsg" class="mut" role="status" style="font-size:12px;margin:0 0 4px 26px"></div>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arDepth"> Marine depth map</label>
      <label class="row" style="margin:3px 0"><input type="checkbox" id="arBt"> Bermuda Triangle</label>
      <div class="row"><select id="heliSel" style="font-size:16px;padding:8px;max-width:230px"></select><button class="btn" id="heliSet">Move helispot</button></div>
@@ -846,6 +848,37 @@ const layDepth = L.layerGroup([
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 10, maxZoom: 18, zIndex: 260 })
 ]);
 toggleLayer('arDepth', layDepth, null);
+/* ---- pilot reports: off until switched on in Map details. Information only, never part of the go / no-go rating ---- */
+const PIREP_URL = 'https://rlsbxdksztwezncpbdgu.supabase.co/functions/v1/pireps', layPirep = L.layerGroup(); let pirepT = null, pirepSeq = 0;
+const PR_INT = { NEG: 'none', SMTH: 'smooth', TRC: 'trace', LGT: 'light', MOD: 'moderate', SEV: 'severe', EXTRM: 'extreme', EXTM: 'extreme', HVY: 'heavy' }, PR_SKY = { SKC: 'clear', CLR: 'clear', FEW: 'few clouds', SCT: 'scattered clouds', BKN: 'broken clouds', OVC: 'overcast', OVX: 'sky obscured' };
+const prInt = v => String(v).split('-').map(x => PR_INT[x] || x).join(' to '), prFt = v => Number(v).toLocaleString('en-US') + ' ft';
+function pirepInfo(p) {
+  const out = [], raw = String(p.rawOb || ''), sev = v => /SEV|EXTR?M/.test(String(v || '')), urgent = /\bUUA\b/.test(raw) || sev(p.tbInt1) || sev(p.tbInt2) || sev(p.icgInt1) || sev(p.icgInt2);
+  let cloud = false;
+  (Array.isArray(p.clouds) ? p.clouds : []).forEach(c => { if (!c || !c.cover) return; const b = Number(c.base) > 0, t = Number(c.top) > 0; if (/BKN|OVC|OVX/.test(c.cover)) cloud = true; out.push('Clouds: ' + (PR_SKY[c.cover] || c.cover) + (b ? ', base ' + prFt(c.base) : ', base not given') + (t ? ', tops ' + prFt(c.top) : '')); });
+  if (/\bIMC\b/.test(raw)) { cloud = true; out.push('In cloud (IMC)'); }
+  if (p.visib != null && p.visib !== '') { out.push('Visibility: ' + p.visib + ' mi'); if (parseFloat(p.visib) < 3) cloud = true; }
+  if (p.wxString) out.push('Weather: ' + p.wxString);
+  [1, 2].forEach(i => { if (p['tbInt' + i]) out.push('Turbulence: ' + prInt(p['tbInt' + i])); if (p['icgInt' + i]) out.push('Icing: ' + prInt(p['icgInt' + i])); });
+  if (p.wspd != null) out.push('Wind: ' + (p.wdir != null ? p.wdir + '\u00b0 at ' : '') + p.wspd + ' kt'); if (p.temp != null) out.push('Temperature: ' + p.temp + '\u00b0C');
+  const ft = Number(p.fltLvl) > 0 ? 'At ' + prFt(Number(p.fltLvl) * 100) : /DUR/.test(p.fltLvlType || '') || /\/FLDUR[CD]/.test(raw) ? 'While climbing or descending' : 'Height not given';
+  return { out, urgent, cloud, ft, raw };
+}
+async function loadPirep() {
+  const me = ++pirepSeq, say = m => { $('pirepMsg').textContent = m; }; if (!layPirep.getLayers().length) say('Loading');
+  try {
+    const o = await getJson(PIREP_URL, 14000); if (me !== pirepSeq || !$('arPirep').checked) return; if (!Array.isArray(o.reports)) throw new Error('no data');
+    const now = Date.now(), rows = o.reports.filter(p => p.lat != null && p.lon != null && p.obsTime && now - p.obsTime * 1000 < 3 * 3600000).sort((a, b) => a.obsTime - b.obsTime);
+    layPirep.clearLayers();
+    rows.forEach(p => {
+      const i = pirepInfo(p), m = Math.max(0, Math.round((now - p.obsTime * 1000) / 60000)), age = m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' hr ' + m % 60 + ' min ago', bg = i.urgent ? '#e53935' : i.cloud ? '#ffd600' : '#4aa3ff';
+      L.marker([+p.lat, +p.lon], { keyboard: true, title: 'Pilot report, ' + age, icon: L.divIcon({ className: '', iconSize: [30, 30], iconAnchor: [15, 15], html: '<div style="width:30px;height:30px;border-radius:50%;background:' + bg + ';color:' + (i.urgent ? '#fff' : '#101820') + ';border:2px solid #fff;font:800 12px/26px sans-serif;text-align:center' + (m > 90 ? ';opacity:.65' : '') + '">PR</div>' }) })
+        .bindPopup('<b>' + (i.urgent ? 'URGENT pilot report' : 'Pilot report') + '</b><br><b>' + esc(hhmm(p.obsTime)) + ', ' + esc(age) + '</b><br>' + esc(i.ft) + (p.acType ? ', aircraft type ' + esc(p.acType) : '') + '<br>' + (i.out.length ? i.out.map(esc).join('<br>') : 'No sky, turbulence or icing details given.') + '<br><span style="color:#44515e;font-family:monospace;font-size:12px">' + esc(i.raw) + '</span>').addTo(layPirep);
+    });
+    say(rows.length ? rows.length + ' report' + (rows.length === 1 ? '' : 's') + ', checked ' + hhmm(now / 1000) + '. Red: urgent. Yellow: cloud or low visibility. Blue: other.' : 'None in this area, checked ' + hhmm(now / 1000) + '. That does not mean the weather is good.');
+  } catch (e) { if (me !== pirepSeq || !$('arPirep').checked) return; layPirep.clearLayers(); say('Pilot reports could not be loaded. Trying again every 5 minutes.'); }
+}
+$('arPirep').onchange = () => { clearInterval(pirepT); if ($('arPirep').checked) { layPirep.addTo(map); loadPirep(); pirepT = setInterval(() => { if (!document.hidden) loadPirep(); }, 300000); } else { pirepSeq++; map.removeLayer(layPirep); layPirep.clearLayers(); $('pirepMsg').textContent = ''; } };
 const layBt = L.layerGroup();
 L.polygon([[25.76, -80.19], [32.30, -64.78], [18.47, -66.11]], { color: '#f59e0b', weight: 2, dashArray: '8 6', fillColor: '#f59e0b', fillOpacity: .08 }).bindTooltip('Bermuda Triangle (Miami, Bermuda, San Juan)', { sticky: true }).addTo(layBt);
 [['Miami', 25.76, -80.19], ['Bermuda', 32.30, -64.78], ['San Juan', 18.47, -66.11]].forEach(p => L.circleMarker([p[1], p[2]], { radius: 4, color: '#f59e0b', fillOpacity: 1 }).bindTooltip(p[0]).addTo(layBt));
