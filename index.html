@@ -399,14 +399,19 @@ function startRadarLoop() {
 }
 
 /* ---------- aircraft data ---------- */
-const AC = {}; FLEET.forEach(f => AC[f.tail] = { f, fix: null, src: '', trail: [], target: '', down: false, downAlt: null, slow0: 0, alts: [] });
-(function () { let o = {}; try { o = JSON.parse(localStorage.getItem('opsmapFix') || '{}') || {}; } catch (e) {} FLEET.forEach(f => { const v = o[f.tail]; if (v && v.fix && Date.now() - v.fix.t < 72 * 3600000) { AC[f.tail].fix = v.fix; AC[f.tail].down = !!v.down; AC[f.tail].downAlt = v.downAlt; AC[f.tail].src = 'last known'; } }); })();
-function saveFixes() { const o = {}; FLEET.forEach(f => { const a = AC[f.tail]; if (a.fix) o[f.tail] = { fix: a.fix, down: a.down, downAlt: a.downAlt }; }); try { localStorage.setItem('opsmapFix', JSON.stringify(o)); } catch (e) {} }
-/* Landed or flying. The ADS-B altitude is pressure altitude, so a parked aircraft can read well above 0 ft: near a known pad, 20 s of almost no speed also counts as landed. */
+const AC = {}; FLEET.forEach(f => AC[f.tail] = { f, fix: null, src: '', trail: [], target: '', down: false, downAlt: null, downAt: 0, downSeen: false, liftAlt: null, slow0: 0, alts: [] });
+(function () { let o = {}; try { o = JSON.parse(localStorage.getItem('opsmapFix') || '{}') || {}; } catch (e) {} FLEET.forEach(f => { const v = o[f.tail]; if (v && v.fix && Date.now() - v.fix.t < 72 * 3600000) { AC[f.tail].fix = v.fix; AC[f.tail].down = !!v.down; AC[f.tail].downAlt = v.downAlt; AC[f.tail].downAt = v.downAt || 0; AC[f.tail].downSeen = !!v.downSeen; AC[f.tail].src = 'last known'; } }); })();
+function saveFixes() { const o = {}; FLEET.forEach(f => { const a = AC[f.tail]; if (a.fix) o[f.tail] = { fix: a.fix, down: a.down, downAlt: a.downAlt, downAt: a.downAt, downSeen: a.downSeen }; }); try { localStorage.setItem('opsmapFix', JSON.stringify(o)); } catch (e) {} }
+/* Landed or flying. Rule: under LAND_KT for LAND_HOLD_MS counts as landed anywhere, and the landing time is the moment the speed first dropped.
+   Two checks stop a hover from counting: it must be low (ADS-B altitude is pressure altitude, so a parked aircraft can read a few hundred ft), and it must not have just lifted straight up off the ground. */
+const LAND_KT = 20, LAND_HOLD_MS = 20000, LAND_MAX_ALT = 700;
 function updateDown(a, p) {
-  const was = a.down, gs = p.gs || 0; let d = p.ground || (p.alt != null && p.alt < 50 && gs < 30);
-  if (!d && p.gs != null && p.gs < 10 && (p.alt == null || p.alt < 400) && whereIs(p).type !== 'other') { a.slow0 = a.slow0 || p.t; if (p.t - a.slow0 >= 20000) d = true; } else if (!d) a.slow0 = 0;
-  if (!d && was && gs <= 30 && !(p.alt != null && a.downAlt != null && p.alt > a.downAlt + 150)) d = true;
+  const was = a.down, gs = p.gs || 0, prev = a.fix; let d = p.ground || (p.alt != null && p.alt < 50 && gs < 30), t0 = p.t;
+  if (gs >= LAND_KT || p.ground) a.liftAlt = null;
+  const slow = p.gs != null && p.gs < LAND_KT && (p.alt == null || p.alt < LAND_MAX_ALT) && !(a.liftAlt != null && p.alt != null && p.alt > a.liftAlt + 150);
+  if (slow) { a.slow0 = a.slow0 || p.t; if (!was && p.t - a.slow0 >= LAND_HOLD_MS) d = true; if (d) t0 = a.slow0; } else a.slow0 = 0;
+  if (!d && was) { if (gs <= 30 && !(p.alt != null && a.downAlt != null && p.alt > a.downAlt + 150)) d = true; else { a.slow0 = 0; if (gs < LAND_KT) a.liftAlt = a.downAlt; } }
+  if (d && !was) { a.downAt = t0; a.downSeen = !!prev && p.t - prev.t < 120000; }   // downSeen: we watched it land, so the time is good
   if (d && (!was || a.downAlt == null || p.ground)) a.downAlt = p.alt; a.down = d; if (!d) a.downAlt = null;
   if (p.alt != null) { a.alts.push([p.t, p.alt]); a.alts = a.alts.filter(x => p.t - x[0] < 300000); }
   p.desc = !d && p.alt != null && ((p.vr != null && p.vr < -200) || Math.max(...a.alts.map(x => x[1])) - p.alt >= 300);
@@ -1265,12 +1270,13 @@ function evAdd(f, type, fx, extra) {
   evLog.unshift(e); evLog = evLog.slice(0, 500); sv('opsmapEvents', evLog);
   driveLog({ type: 'event', time: iso(e.t), tail: f.tail, aircraft: f.name, event: type, place: e.place, alt_ft: e.alt, gs_kt: e.gs, lat: e.lat, lon: e.lon, note: e.note });
 }
+function groundNote(a) { return a.downAt ? 'on the ground ' + (a.downSeen ? '' : 'at least ') + Math.max(1, Math.round((Date.now() - a.downAt) / 60000)) + ' min' : ''; }
 function evTrack(f, k, p) {
   const fx = AC[f.tail].fix, L = evLast[f.tail] = evLast[f.tail] || { good: AC[f.tail].fix ? (p === undefined && k !== 'air' && AC[f.tail].down ? 'gnd' : 'air') : null, airStart: 0 }, S = msnState[f.tail] || {};
   const up = k === 'air' || k === 'gnd', wasUp = p === 'air' || p === 'gnd';
   if (p === undefined || p === k) { if (up && p === undefined) { L.good = k; if (k === 'air') L.airStart = L.airStart || Date.now(); } return; }
-  if (up && p === 'gnd' && k === 'air') { L.airStart = Date.now(); evAdd(f, 'TAKEOFF', fx, { place: S.leg ? S.leg.from : whereIs(fx).name, note: 'lifted off' }); }
-  else if (up && p === 'air' && k === 'gnd') { evAdd(f, 'LANDED', fx, { note: L.airStart ? 'airborne ' + Math.round((Date.now() - L.airStart) / 60000) + ' min' : '' }); }
+  if (up && p === 'gnd' && k === 'air') { L.airStart = Date.now(); evAdd(f, 'TAKEOFF', fx, { place: S.leg ? S.leg.from : whereIs(fx).name, note: groundNote(AC[f.tail]) || 'lifted off' }); }
+  else if (up && p === 'air' && k === 'gnd') { const t = Math.min(Date.now(), Math.max(L.airStart || 0, AC[f.tail].downAt || Date.now())); evAdd(f, 'LANDED', fx, { t, note: L.airStart ? 'airborne ' + Math.round((t - L.airStart) / 60000) + ' min' : '' }); }
   else if (up && !wasUp) {
     if (k === 'gnd') { if (L.good === 'air') evAdd(f, 'LANDED', fx, { note: 'landed while the signal was lost' }); else evAdd(f, 'TRANSPONDER ON', fx, { note: p === 'none' ? 'first position received, on the ground' : 'signal back, on the ground' }); }
     else { if (p === 'none' || L.good === 'gnd') L.airStart = Date.now(); evAdd(f, p === 'none' ? 'TRANSPONDER ON' : L.good === 'gnd' ? 'TAKEOFF' : 'SIGNAL REGAINED', fx, { note: L.good === 'gnd' ? 'airborne when the signal came back' : 'airborne' }); }
@@ -1322,15 +1328,15 @@ function missionUpdate(f, k, p) {
     }
   } else if (k === 'gnd') {
     if (S.leg) {
-      const w = whereIs(fx), L = S.leg; S.leg = null;
+      const w = whereIs(fx), L = S.leg, A = AC[f.tail], tl = Math.min(now, Math.max(L.start, A.downAt || now)); S.leg = null;
       const cr = med(L.samples.filter(a => a >= 300)) || med(L.samples);
-      const leg = { start: L.start, end: now, from: L.from, to: w.name, cruise: cr, max: Math.round(L.max) };
+      const leg = { start: L.start, end: tl, from: L.from, to: w.name, cruise: cr, max: Math.round(L.max) };
       if (S.m) S.m.legs.push(leg);
-      driveLog({ type: 'leg', tail: f.tail, aircraft: f.name, takeoff: iso(L.start), landed: iso(now), from: L.from, to: w.name, minutes: +((now - L.start) / 60000).toFixed(1), cruise_alt_ft: cr == null ? '' : cr, max_alt_ft: leg.max });
-      S.stop = { place: w.name, kind: w.type, start: now };
+      driveLog({ type: 'leg', tail: f.tail, aircraft: f.name, takeoff: iso(L.start), landed: iso(tl), from: L.from, to: w.name, minutes: +((tl - L.start) / 60000).toFixed(1), cruise_alt_ft: cr == null ? '' : cr, max_alt_ft: leg.max });
+      S.stop = { place: w.name, kind: w.type, start: tl, approx: !A.downSeen };
       if (w.type === 'base' && S.m) {   // landed at a base: the mission is complete, unless a North aircraft stopped at LKMC to pick up a patient
         const pick = w.name === BASE_NAME.SOUTH && S.m.launchFrom === BASE_NAME.NORTH && !S.m.stops.some(x => x.kind === 'hospital');
-        if (pick) S.stop.pending = true; else finalizeMission(f, S, now, w.name);
+        if (pick) S.stop.pending = true; else finalizeMission(f, S, tl, w.name);
       }
       dirty = true;
     } else if (!S.stop || S.stop.unconf) { const w = whereIs(fx), st0 = S.stop ? S.stop.start : now; S.stop = { place: w.name, kind: w.type, start: st0, approx: true, pending: !!(S.stop && S.stop.pending) }; dirty = true; }
