@@ -1869,7 +1869,7 @@ $('trkDestBtn').onclick = () => { $('trkDlg').classList.add('open'); fltDestUi()
 setInterval(fltPoll, 5000); setInterval(fltDraw, 1000);
 (function () { const o = ld('opsmapFlt', null); if (o && o.a && Date.now() - o.t < 6 * 3600000) { fltBegin(o.cs, o.a, o.dest); trk.id = 'C:' + o.cs; trk.paused = true; fltDraw(); trkTick(); } else if (o) { try { localStorage.removeItem('opsmapFlt'); } catch (e) {} } })();   // reopened mid-flight: offer to pick it up again
 /* ---------- cockpit view: satellite picture seen from the tracked aircraft's reported position, altitude and direction. Loaded only when opened ---------- */
-const CKLIB = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl', CKTILT = 7, CKFOV = 45; let ck = null, ckLib = null;
+const CKLIB = 'lib/maplibre-gl', CKTILT = 7, CKFOV = 45; let ck = null, ckLib = null;
 const ckEl = document.createElement('div'); ckEl.id = 'ck'; ckEl.innerHTML = '<div id="ckMap"></div><canvas id="ckHud"></canvas><div id="ckTop"><div id="ckName"></div><button class="btn" id="ckAhead" style="display:none">Look ahead</button><button class="btn" id="ckClose">Close</button></div><div id="ckNote">Satellite photo, not live video. Does not show real weather, darkness, wires or towers. Not for navigation. Imagery &copy; Esri</div>'; document.body.appendChild(ckEl);
 function ckLoad() {
   if (!ckLib) ckLib = new Promise((ok, no) => { const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = CKLIB + '.css'; document.head.appendChild(c); const j = document.createElement('script'); j.src = CKLIB + '.js'; j.onload = ok; j.onerror = () => { j.remove(); ckLib = null; no(new Error('no connection')); }; document.head.appendChild(j); });
@@ -1887,7 +1887,7 @@ async function ckOpen() {
     me.map = new maplibregl.Map({ container: 'ckMap', interactive: false, attributionControl: false, maxPitch: 85, fadeDuration: 0, center: [0, 0], zoom: 1, pixelRatio: Math.min(devicePixelRatio || 1, 1.5),
       style: { version: 8, sources: { sat: { type: 'raster', tileSize: 256, maxzoom: 17, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] } }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#1d4a63' } }, { id: 'sat', type: 'raster', source: 'sat' }], sky: { 'sky-color': '#4a90d0', 'horizon-color': '#cfe4f2', 'fog-color': '#cfe4f2', 'sky-horizon-blend': .6, 'horizon-fog-blend': .5, 'fog-ground-blend': .85 } } });
     me.map.setVerticalFieldOfView(CKFOV); me.raf = requestAnimationFrame(ckFrame);
-  } catch (e) { if (ck === me) { ckShut(); toast('Cockpit view could not open on this device or connection', true); } }
+  } catch (e) { if (ck === me) { ckShut(); toast(/no connection/.test(e.message) ? 'Cockpit view did not load. Check the connection and try again' : 'This device or browser has no 3D graphics, so the cockpit view cannot open', true); } }
 }
 function ckShut() { if (!ck) return; cancelAnimationFrame(ck.raf); try { if (ck.map) ck.map.remove(); } catch (e) {} ck = null; ckEl.classList.remove('open'); $('ckMap').innerHTML = ''; }
 function ckFrame(ts) {
