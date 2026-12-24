@@ -243,7 +243,7 @@ body.full #onbBar.on{position:fixed;top:62px;left:8px;right:8px;margin:0;z-index
 <section id="tripBar"><button id="goCard" type="button" title="Tap for the reasons"></button><label>TAKEOFF<select id="tpFrom"></select></label><span class="arw">&#10132;</span><label>LANDING<select id="tpTo"></select></label><button class="btn" id="tpGo">Direct route</button><button class="btn" id="tpChain">Island chain</button><button class="btn" id="tpNext" title="Start the next leg from the place you just landed">Next leg</button><div id="tripStats"></div><button id="liveEta" type="button" title="Tap to choose which helicopter"></button></section>
 <section id="msnStrip"><div id="msnRibbon" title="Tap to open or close the details"></div><div id="msnPanel"><div class="card" id="msnCard" style="margin:0">
  <h2>Mission board <span class="mut" style="font-weight:400;font-size:12px">launch, time at hospital, landing, cruise altitude</span><span class="sp"></span><button class="btn" id="msnTog">Hide</button></h2>
- <div id="msnBody"><div id="msnActive"></div><div id="msnLog" style="font-size:12px;margin-top:6px"></div><div style="margin-top:8px"><b>Event log</b> <span class="mut" style="font-size:12px">takeoffs, landings, signal lost, transponder on</span></div><div id="evLog" style="font-size:13px;margin-top:4px;max-height:210px;overflow:auto"></div>
+ <div id="msnBody"><div id="msnClk"></div><div id="msnActive"></div><div id="msnLog" style="font-size:12px;margin-top:6px"></div><div style="margin-top:8px"><b>Event log</b> <span class="mut" style="font-size:12px">takeoffs, landings, signal lost, transponder on</span></div><div id="evLog" style="font-size:13px;margin-top:4px;max-height:210px;overflow:auto"></div>
  <div class="row" style="margin-top:6px;flex-wrap:wrap"><button class="btn" id="msnCopy">Copy log</button><button class="btn" id="msnCsv">Download CSV</button><button class="btn" id="evCsvBtn">Events CSV</button><button class="btn" id="msnDrive">Drive log</button><button class="btn" id="msnClear">Clear log</button></div>
  <div id="drivePane" style="display:none;margin-top:8px"><div class="mut" style="font-size:12px">Paste your Google Apps Script web app address. Every flight, hospital stop, mission and the cruise altitude (once a minute) is then added to your Google Sheet automatically.</div>
   <input id="driveUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);margin-top:4px">
@@ -1263,7 +1263,7 @@ async function driveFlush() {
 setInterval(driveFlush, 15000);
 /* ----- Event log: every takeoff, landing, signal loss and transponder-on, with place, altitude and speed ----- */
 let evLog = ld('opsmapEvents', []); const evLast = {};
-const EV_COL = { 'TAKEOFF': '#4ade80', 'LANDED': '#9fd0ff', 'SIGNAL LOST': '#ff6b81', 'SIGNAL REGAINED': '#fbbf24', 'TRANSPONDER ON': '#4ade80' };
+const EV_COL = { 'TAKEOFF': '#4ade80', 'LANDED': '#9fd0ff', 'SIGNAL LOST': '#ff6b81', 'SIGNAL REGAINED': '#fbbf24', 'TRANSPONDER ON': '#4ade80', 'CLOCK SAVED': '#c4b5fd' };
 function evAdd(f, type, fx, extra) {
   const w = fx ? whereIs(fx) : { name: '' };
   const e = Object.assign({ t: Date.now(), tail: f.tail, name: f.name, type, place: w.name, alt: fx && fx.alt != null ? Math.round(fx.alt) : '', gs: fx && fx.gs != null ? Math.round(fx.gs) : '', lat: fx ? +fx.lat.toFixed(4) : '', lon: fx ? +fx.lon.toFixed(4) : '', note: '' }, extra || {});
@@ -1428,32 +1428,54 @@ async function loadOutlook() {
   } catch (e) { olKey = ''; $('olOut').innerHTML = '<span class="mut">3-day forecast is not available right now.</span>'; }
 }
 function legSignal(f, now) { const a = AC[f.tail], st = status(a, now); if (st.k === 'air' || st.k === 'gnd') return null; const fx = a.fix; return { t: st.likely ? 'LIKELY LANDED, not confirmed' : 'NO SIGNAL' + (fx ? ' ' + fmtAge(st.age) : ''), d: fx ? 'last heard ' + hm(fx.t) + (fx.alt != null ? ' at ' + Math.round(fx.alt).toLocaleString() + ' ft' : '') + (st.likely ? ' near ' + st.likely.n : '') : 'no position received', likely: !!st.likely }; }
+/* ----- Stop, then Save or Clear, for each running clock. Display only: automatic takeoff, landing and mission logging carries on underneath. A new takeoff or landing starts a new clock. ----- */
+function clkCur(S) { return !S ? null : S.leg ? { key: 'L' + S.leg.start, start: S.leg.start } : S.stop ? { key: 'S' + S.stop.start, start: S.stop.start } : null; }
+function clkOf(S) { const c = clkCur(S); return c && S.clk && S.clk.key === c.key ? S.clk : null; }
+function clkHid(S) { const c = clkOf(S); return !!(c && c.hide); }
+function clkNow(S, now) { const c = clkOf(S); return c && c.at ? c.at : now; }
+let clkDrawn = '';
+function drawClk() {
+  const L = FLEET.filter(f => clkCur(msnState[f.tail]) && !clkHid(msnState[f.tail])), key = L.map(f => { const S = msnState[f.tail], c = clkOf(S); return f.tail + clkCur(S).key + (c ? c.at : ''); }).join('|');
+  if (key === clkDrawn) return; clkDrawn = key;   // redrawn only on a change, so a tap is never lost
+  $('msnClk').innerHTML = L.map(f => { const S = msnState[f.tail], c = clkOf(S), B = (a, t) => '<button class="btn" style="min-height:44px;font-size:16px" data-clk="' + a + '" data-tail="' + f.tail + '">' + t + '</button>';
+    return '<div class="row" style="flex-wrap:wrap;margin:4px 0;gap:8px"><b style="border-left:5px solid ' + f.color + ';padding-left:8px">' + esc(f.name) + '</b>' + (c ? '<span>stopped at <b>' + dur(c.at - clkCur(S).start) + '</b></span>' + B('save', 'Save') + B('clear', 'Clear') + B('resume', 'Resume') : B('stop', 'Stop clock')) + '</div>'; }).join('');
+}
+function clkDo(tail, act) {
+  const f = FLEET.find(x => x.tail === tail), S = msnState[tail], c = clkCur(S); if (!f || !c) return; const now = Date.now();
+  if (act === 'stop') S.clk = { key: c.key, at: now };
+  else if (act === 'resume') S.clk = null;
+  else { const k = clkOf(S); if (!k) return;
+    if (act === 'save') evAdd(f, 'CLOCK SAVED', null, { place: S.leg ? 'From ' + (S.leg.from || '?') : S.stop.place, note: (S.leg ? 'time since takeoff ' : S.stop.unconf ? 'landing not confirmed, ' : 'on the ground ') + dur(k.at - c.start) + ', ' + hm(c.start) + ' to ' + hm(k.at) });
+    k.hide = true; }
+  sv('opsmapMsn2', msnState); drawMissions();
+}
 function drawMissions() {
+  drawClk();
   const now = Date.now(), rows = [];
   FLEET.forEach(f => {
-    const S = msnState[f.tail], fx = AC[f.tail].fix; if (!S || (!S.leg && !S.stop)) return;
+    const S = msnState[f.tail], fx = AC[f.tail].fix; if (!S || (!S.leg && !S.stop) || clkHid(S)) return; const cn = clkNow(S, now), stp = cn !== now ? ' STOPPED' : '';
     let h = '<div class="msnrow" style="border-left-color:' + f.color + '"><div><b style="font-size:18px">' + esc(f.name) + '</b> <span class="mut">' + f.tail + '</span></div>';
     const sig = S.leg ? legSignal(f, now) : null;
     if (sig) h += '<div><b style="color:#ffb14a">' + esc(sig.t) + '</b> <span class="mut">took off ' + hm(S.leg.start) + ' from ' + esc(S.leg.from || '?') + '</span></div><div style="font-size:20px;font-weight:800">' + esc(sig.d) + '</div>' + (sig.likely ? '<div class="mut">Confirm by radio.</div>' : '');
     else if (S.leg) {
       const cr = med(S.leg.samples.filter(a => a >= 300)) || med(S.leg.samples), live = fx && fx.alt != null && !fx.ground ? Math.round(fx.alt) : S.lastAlt;
-      h += '<div><b style="color:#4ade80">AIRBORNE ' + dur(now - S.leg.start) + '</b> <span class="mut">since ' + hm(S.leg.start) + ' from ' + esc(S.leg.from || '?') + '</span></div>' +
+      h += '<div><b style="color:#4ade80">AIRBORNE ' + dur(cn - S.leg.start) + stp + '</b> <span class="mut">since ' + hm(S.leg.start) + ' from ' + esc(S.leg.from || '?') + '</span></div>' +
         '<div class="bigalt">' + (live ? live.toLocaleString() : '--') + '<small>ft altitude</small></div>' +
         '<div style="font-size:20px;font-weight:800">' + (cr ? 'cruise ' + cr.toLocaleString() + ' ft' : '') + (fx && fx.gs != null ? ' &middot; ' + Math.round(fx.gs) + ' kt' : '') + '</div>';
     } else if (S.stop) {
       const st = S.stop, label = st.unconf ? 'LANDING NOT CONFIRMED' : st.kind === 'hospital' ? 'LANDED AT HOSPITAL' : st.kind === 'pickup' ? 'LANDED FOR PICKUP' : st.kind === 'base' ? 'ON THE GROUND AT BASE' : 'LANDED';
-      h += '<div><b style="color:' + (st.kind === 'hospital' ? '#ffb14a' : '#9fb0c0') + '">' + label + '</b> ' + esc(st.place) + '</div><div class="bigalt">' + dur(now - st.start) + '<small>' + (st.kind === 'base' ? 'since landing (shutdown, fuel, supplies)' : 'time on the ground') + '</small></div><div class="mut">landed ' + hm(st.start) + (st.approx ? ' (or earlier: tracker was opened after landing)' : '') + '</div>';
+      h += '<div><b style="color:' + (st.kind === 'hospital' ? '#ffb14a' : '#9fb0c0') + '">' + label + '</b> ' + esc(st.place) + '</div><div class="bigalt">' + dur(cn - st.start) + stp + '<small>' + (st.kind === 'base' ? 'since landing (shutdown, fuel, supplies)' : 'time on the ground') + '</small></div><div class="mut">landed ' + hm(st.start) + (st.approx ? ' (or earlier: tracker was opened after landing)' : '') + '</div>';
     }
-    if (S.m) h += '<div class="mut" style="flex-basis:100%">Mission: launched ' + hm(S.m.launch) + ' from ' + esc(S.m.launchFrom || '?') + ', ' + dur(now - S.m.launch) + ' so far' + (S.m.stops.filter(x => x.kind === 'hospital').length ? ', hospital: ' + esc(S.m.stops.filter(x => x.kind === 'hospital').map(x => x.place + ' ' + dur(x.end - x.start)).join('; ')) : '') + '</div>';
+    if (S.m) h += '<div class="mut" style="flex-basis:100%">Mission: launched ' + hm(S.m.launch) + ' from ' + esc(S.m.launchFrom || '?') + ', ' + dur(cn - S.m.launch) + ' so far' + (S.m.stops.filter(x => x.kind === 'hospital').length ? ', hospital: ' + esc(S.m.stops.filter(x => x.kind === 'hospital').map(x => x.place + ' ' + dur(x.end - x.start)).join('; ')) : '') + '</div>';
     rows.push(h + '</div>');
   });
-  $('msnActive').innerHTML = rows.join('') || '<div class="mut">No aircraft position yet.</div>';
+  $('msnActive').innerHTML = rows.join('') || '<div class="mut">' + (FLEET.some(f => clkHid(msnState[f.tail])) ? 'No clocks running. The next one starts at takeoff or landing.' : 'No aircraft position yet.') + '</div>';
   const bits = [];
-  FLEET.forEach(f => { const S = msnState[f.tail], fx = AC[f.tail].fix; if (!S || (!S.leg && !S.stop)) return;
+  FLEET.forEach(f => { const S = msnState[f.tail], fx = AC[f.tail].fix; if (!S || (!S.leg && !S.stop) || clkHid(S)) return; const cn = clkNow(S, now), stp = cn !== now ? ' STOPPED' : '';
     const sig = S.leg ? legSignal(f, now) : null;
     if (sig) bits.push('<span class="chip" style="border-color:' + f.color + '"><b>' + esc(f.name) + '</b> <span style="color:#ffb14a">' + esc(sig.t) + '</span> ' + esc(sig.d) + '</span>');
-    else if (S.leg) { const live = fx && fx.alt != null && !fx.ground ? Math.round(fx.alt) : S.lastAlt; bits.push('<span class="chip" style="border-color:' + f.color + '"><b>' + esc(f.name) + '</b> <span style="color:#4ade80">AIRBORNE ' + dur(now - S.leg.start) + '</span> ' + (live ? live.toLocaleString() + ' ft' : '') + (fx && fx.gs != null ? ' &middot; ' + Math.round(fx.gs) + ' kt' : '') + '</span>'); }
-    else { const st = S.stop; bits.push('<span class="chip" style="border-color:' + f.color + '"><b>' + esc(f.name) + '</b> ' + (st.kind === 'hospital' ? '<span style="color:#ffb14a">AT HOSPITAL ' + dur(now - st.start) + '</span>' : st.kind === 'pickup' ? 'PICKUP ' + dur(now - st.start) : (st.unconf ? 'NO SIGNAL, landing not confirmed ' : 'ON GROUND ') + dur(now - st.start)) + '</span>'); } });
+    else if (S.leg) { const live = fx && fx.alt != null && !fx.ground ? Math.round(fx.alt) : S.lastAlt; bits.push('<span class="chip" style="border-color:' + f.color + '"><b>' + esc(f.name) + '</b> <span style="color:#4ade80">AIRBORNE ' + dur(cn - S.leg.start) + stp + '</span> ' + (live ? live.toLocaleString() + ' ft' : '') + (fx && fx.gs != null ? ' &middot; ' + Math.round(fx.gs) + ' kt' : '') + '</span>'); }
+    else { const st = S.stop; bits.push('<span class="chip" style="border-color:' + f.color + '"><b>' + esc(f.name) + '</b> ' + (st.kind === 'hospital' ? '<span style="color:#ffb14a">AT HOSPITAL ' + dur(cn - st.start) + stp + '</span>' : st.kind === 'pickup' ? 'PICKUP ' + dur(cn - st.start) + stp : (st.unconf ? 'NO SIGNAL, landing not confirmed ' : 'ON GROUND ') + dur(cn - st.start) + stp) + '</span>'); } });
   const ms = window._metars || [], ng = ms.filter(m => wxNoGo(m)), ct = ms.filter(m => !wxNoGo(m) && cautionOf(m));
   if (ms.length) bits.push(ng.length ? '<span class="chip" style="background:#7a1020;border-color:#ff6b81">NO GO ' + esc(ng.map(m => m.icaoId + (m.obsTime ? ' ' + hhmm(m.obsTime) : '') + (isOld(m) ? ' OLD' : '')).join(', ')) + '</span>' : ct.length ? '<span class="chip" style="background:#6b5300;border-color:#fbbf24">CAUTION ' + esc(ct.map(m => m.icaoId).join(' ')) + '</span>' : '<span class="chip" style="border-color:#4ade80;color:#4ade80">Airport weather good</span>');
   const wl = (window._watch || { out: [] }).out, wr = wl.filter(x => x.red).length; if (wl.length) bits.unshift('<span class="chip" style="background:' + (wr ? '#7a1020;border-color:#ff6b81' : '#6b5300;border-color:#fbbf24') + '">Traffic: ' + esc(wl[0].f.short + ' and ' + wl[0].id) + ' ' + (wl[0].d * SMI).toFixed(1) + ' mi' + (wl.length > 1 ? ' +' + (wl.length - 1) : '') + '</span>');
@@ -1467,6 +1489,7 @@ function msnCsv() {
   const head = ['Aircraft', 'Tail', 'Launched', 'Launched from', 'Hospital', 'Minutes at hospital', 'Landed', 'Landed at', 'Total minutes', 'Cruise alt ft', 'Max alt ft'];
   return [head.map(q).join(',')].concat(msnLog.map(m => [m.name, m.tail, iso(m.launch), m.launchFrom, m.hospital, (m.hospMs / 60000).toFixed(1), iso(m.land), m.landAt, ((m.land - m.launch) / 60000).toFixed(1), m.cruise || '', m.max || ''].map(q).join(','))).join('\n');
 }
+$('msnClk').onclick = e => { const d = e.target.dataset; if (d && d.clk) clkDo(d.tail, d.clk); };
 $('msnClear').onclick = () => { if (confirm('Clear the mission log and event log in this browser?')) { msnLog = []; evLog = []; sv('opsmapMsn2log', msnLog); sv('opsmapEvents', evLog); drawMissions(); } };
 $('evCsvBtn').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([evCsv()], { type: 'text/csv' })); a.download = 'trauma-star-events.csv'; document.body.appendChild(a); a.click(); a.remove(); };
 $('msnCopy').onclick = () => { try { navigator.clipboard.writeText(msnCsv().replace(/","/g, '\t').replace(/^"|"$/gm, '')); $('msnCopy').textContent = 'Copied'; setTimeout(() => $('msnCopy').textContent = 'Copy log', 1500); } catch (e) {} };
