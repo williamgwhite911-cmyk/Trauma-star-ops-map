@@ -142,6 +142,11 @@ body.full #onbBar.on{position:fixed;top:62px;left:8px;right:8px;margin:0;z-index
 @media(max-width:600px){#trkBar{flex-wrap:wrap}#trkTxt{flex:1 1 100%}#trkBar .btn{flex:1 1 auto}}
 body.full #trkBar{position:static;flex:1 1 100%;margin:0;max-width:none}
 .fltIn{flex:1 1 auto;min-width:0;font-size:19px;padding:10px;min-height:48px;border-radius:8px;border:2px solid #5aa9e6;background:var(--panel2);color:var(--ink);text-transform:uppercase}
+#ck{display:none;position:fixed;inset:0;z-index:1450;background:#7fb2dd;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}#ck.open{display:block}
+#ckMap,#ckHud{position:absolute;inset:0;width:100%;height:100%}#ckHud{pointer-events:none}#ckMap .maplibregl-control-container{display:none}
+#ckTop{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;gap:8px;align-items:flex-start}#ckTop .btn{min-height:44px;font-size:16px;font-weight:800;background:#16324ae6;color:#fff;border:2px solid #5aa9e6}
+#ckName{flex:1 1 auto;min-width:0;font-size:14px;line-height:1.3;color:#fff;background:#0b1722d9;border-radius:10px;padding:6px 10px}#ckName b{font-size:17px}#ckName.bad{background:#7a1020ee}
+#ckNote{position:absolute;left:0;right:0;bottom:calc(4px + env(safe-area-inset-bottom));text-align:center;font-size:11px;line-height:1.3;color:#cfe3f3;padding:0 10px}
 #trkBtn{border:2px solid #4ade80;font-weight:800}#trkBtn.on{background:#4ade80;color:#04210f}
 #tdDlg{display:none;position:fixed;inset:0;z-index:2100;background:#000a;padding:10px;overflow:auto}#tdDlg.open{display:block}
 #tdDlg .card{max-width:620px;margin:0 auto}#tdDlg .big{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}#tdDlg .big .btn{flex:1 1 130px;min-height:52px;font-size:17px;font-weight:800;border-width:2px}
@@ -1754,7 +1759,7 @@ function trkStart(id) {
 }
 function trkStop() { fltEnd(); trk.id = ''; trk.paused = false; trk.self = false; trk.last = null; trkTick(); }
 function trkPause() { if (trk.id && !trk.paused) { trk.paused = true; trk.self = false; trkTick(); } }
-const trkBar = document.createElement('div'); trkBar.id = 'trkBar'; trkBar.innerHTML = '<div id="trkTxt"></div><button class="btn" id="trkGo">Follow again</button><button class="btn" id="trkDestBtn">Destination</button><button class="btn" id="trkInfoBtn">Info</button><button class="btn" id="trkStopBtn">Stop</button>';
+const trkBar = document.createElement('div'); trkBar.id = 'trkBar'; trkBar.innerHTML = '<div id="trkTxt"></div><button class="btn" id="trkGo">Follow again</button><button class="btn" id="trkDestBtn">Destination</button><button class="btn" id="trkCkBtn">Cockpit</button><button class="btn" id="trkInfoBtn">Info</button><button class="btn" id="trkStopBtn">Stop</button>';
 map.getContainer().appendChild(trkBar); L.DomEvent.disableClickPropagation(trkBar); L.DomEvent.disableScrollPropagation(trkBar);
 function trkTick() {
   const now = Date.now(), full = document.body.classList.contains('full'), home = full ? $('mapBtns') : map.getContainer(); if (trkBar.parentNode !== home) home.insertBefore(trkBar, home.firstChild);
@@ -1763,6 +1768,7 @@ function trkTick() {
   trkBar.classList.toggle('paused', trk.paused); trkBar.classList.toggle('nosig', !trk.paused && i.bad);
   const h = (trk.paused ? 'Paused: ' : i.ll ? 'Following ' : 'Waiting for ') + '<b>' + esc(i.name) + '</b> ' + esc(i.tail) + '<br>' + esc(i.line) + (near ? '<br>' + esc(near) : '') + (i.ll ? '' : '<br>The map will jump to it when a position comes in.');
   if ($('trkTxt').innerHTML !== h) $('trkTxt').innerHTML = h;
+  $('trkCkBtn').style.display = !trk.paused && i.ll ? '' : 'none';
   $('trkDestBtn').style.display = flt && !trk.paused ? '' : 'none';
   $('trkGo').style.display = trk.paused ? '' : 'none'; $('trkInfoBtn').style.display = !trk.paused && i.m && i.ll ? '' : 'none';
   if (trk.paused || !i.ll || trk.zoom || document.hidden) return;
@@ -1861,6 +1867,54 @@ function fltDestUi() {
 $('trkDestBtn').onclick = () => { $('trkDlg').classList.add('open'); fltDestUi(); trkTick(); $('trkDlg').scrollTop = 0; };
 setInterval(fltPoll, 5000); setInterval(fltDraw, 1000);
 (function () { const o = ld('opsmapFlt', null); if (o && o.a && Date.now() - o.t < 6 * 3600000) { fltBegin(o.cs, o.a, o.dest); trk.id = 'C:' + o.cs; trk.paused = true; fltDraw(); trkTick(); } else if (o) { try { localStorage.removeItem('opsmapFlt'); } catch (e) {} } })();   // reopened mid-flight: offer to pick it up again
+/* ---------- cockpit view: satellite picture seen from the tracked aircraft's reported position, altitude and direction. Loaded only when opened ---------- */
+const CKLIB = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl', CKTILT = 7, CKFOV = 45; let ck = null, ckLib = null;
+const ckEl = document.createElement('div'); ckEl.id = 'ck'; ckEl.innerHTML = '<div id="ckMap"></div><canvas id="ckHud"></canvas><div id="ckTop"><div id="ckName"></div><button class="btn" id="ckAhead" style="display:none">Look ahead</button><button class="btn" id="ckClose">Close</button></div><div id="ckNote">Satellite photo, not live video. Does not show real weather, darkness, wires or towers. Not for navigation. Imagery &copy; Esri</div>'; document.body.appendChild(ckEl);
+function ckLoad() {
+  if (!ckLib) ckLib = new Promise((ok, no) => { const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = CKLIB + '.css'; document.head.appendChild(c); const j = document.createElement('script'); j.src = CKLIB + '.js'; j.onload = ok; j.onerror = () => { j.remove(); ckLib = null; no(new Error('no connection')); }; document.head.appendChild(j); });
+  return ckLib;
+}
+function ckState(now) {   // position, altitude, speed and direction of whatever is being tracked
+  const id = trk.id; if (!id) return null; const v = id.slice(2), i = trkInfo(id, now); if (!i.ll) return null; let x;
+  if (id[0] === 'F') x = AC[v].fix; else if (id[0] === 'M') x = MD[v].fix; else { const a = id[0] === 'C' ? flt.a : trk.last && trk.last.a; if (!a) return null; x = { t: a.pt, alt: a.alt === 'GND' ? 0 : a.alt, gs: a.gs, trk: a.trk, ground: a.alt === 'GND' }; }
+  if (!x) return null; return { i, ll: i.ll, alt: x.alt, gs: x.gs, trk: x.trk || 0, gnd: !!x.ground || (id[0] === 'F' && AC[v].down), age: (now - x.t) / 1000 };
+}
+async function ckOpen() {
+  if (ck || !ckState(Date.now())) return; ckEl.classList.add('open'); $('ckName').textContent = 'Loading the cockpit view'; const me = ck = { yaw: 0, raf: 0 };
+  try {
+    await ckLoad(); if (ck !== me) return;
+    me.map = new maplibregl.Map({ container: 'ckMap', interactive: false, attributionControl: false, maxPitch: 85, fadeDuration: 0, center: [0, 0], zoom: 1, pixelRatio: Math.min(devicePixelRatio || 1, 1.5),
+      style: { version: 8, sources: { sat: { type: 'raster', tileSize: 256, maxzoom: 17, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] } }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#1d4a63' } }, { id: 'sat', type: 'raster', source: 'sat' }], sky: { 'sky-color': '#4a90d0', 'horizon-color': '#cfe4f2', 'fog-color': '#cfe4f2', 'sky-horizon-blend': .6, 'horizon-fog-blend': .5, 'fog-ground-blend': .85 } } });
+    me.map.setVerticalFieldOfView(CKFOV); me.raf = requestAnimationFrame(ckFrame);
+  } catch (e) { if (ck === me) { ckShut(); toast('Cockpit view could not open on this device or connection', true); } }
+}
+function ckShut() { if (!ck) return; cancelAnimationFrame(ck.raf); try { if (ck.map) ck.map.remove(); } catch (e) {} ck = null; ckEl.classList.remove('open'); $('ckMap').innerHTML = ''; }
+function ckFrame(ts) {
+  if (!ck) return; ck.raf = requestAnimationFrame(ckFrame); if (ts - (ck.ts || 0) < 30) return; const dt = Math.min((ts - (ck.ts || ts)) / 1000, .5); ck.ts = ts;
+  const now = Date.now(), s = ckState(now); if (!s) { ckShut(); return; }
+  const k = 1 - Math.exp(-dt * 1.2), alt = s.alt == null ? 1000 : s.alt;   // glide between position reports instead of jumping
+  if (!ck.ll || dist(ck.ll, s.ll) > 5) { ck.ll = s.ll.slice(); ck.alt = alt; ck.hd = s.trk; } else { ck.ll = [ck.ll[0] + (s.ll[0] - ck.ll[0]) * k, ck.ll[1] + (s.ll[1] - ck.ll[1]) * k]; ck.alt += (alt - ck.alt) * k; const d = (s.trk - ck.hd + 540) % 360 - 180; ck.hd = (ck.hd + d * k + 360) % 360; }
+  const az = (ck.hd + ck.yaw + 360) % 360, m = Math.max(ck.alt * .3048, 45), to = move(ck.ll, az, m * Math.tan(rad(90 - CKTILT)) / 1852);
+  try { ck.map.jumpTo(ck.map.calculateCameraOptionsFromTo(new maplibregl.LngLat(ck.ll[1], ck.ll[0]), m, new maplibregl.LngLat(to[1], to[0]), 0)); } catch (e) {}
+  ckHud(s, az, now); if (now - (ck.tx || 0) > 500) { ck.tx = now; const bad = s.age > CONFIG.staleSec, near = s.i.sub != null ? s.i.sub : trkNear(s.ll), h = '<b>' + esc(s.i.name) + '</b><br>' + (bad ? 'NO SIGNAL. This is where it was ' + fmtAge(s.age) + ' ago' : s.gnd ? 'On the ground' : 'Live, position ' + fmtAge(s.age) + ' old') + (near ? '<br>' + esc(near) : ''); if (ck.h !== h) { ck.h = h; $('ckName').innerHTML = h; } $('ckName').classList.toggle('bad', bad); $('ckAhead').style.display = Math.abs(ck.yaw) > 3 ? '' : 'none'; }
+}
+function ckHud(s, az, now) {
+  const c = $('ckHud'), W = c.clientWidth, H = c.clientHeight, r = Math.min(devicePixelRatio || 1, 2); if (c.width !== Math.round(W * r) || c.height !== Math.round(H * r)) { c.width = Math.round(W * r); c.height = Math.round(H * r); }
+  const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H); const f = H / 2 / Math.tan(rad(CKFOV / 2)), t = rad(CKTILT), dash = Math.max(150, H * .24), top = H - dash, font = (n, b) => { g.font = (b || 700) + ' ' + n + 'px -apple-system,Segoe UI,Roboto,Arial,sans-serif'; };
+  const spot = (ll, ft) => { const d = dist(ck.ll, ll) * 6076, a = rad(((brg(ck.ll, ll) - az + 540) % 360) - 180), e = Math.atan2(ft - Math.max(ck.alt, 150), Math.max(d, 1)), x = Math.sin(a) * Math.cos(e), y = Math.cos(a) * Math.cos(e), z = Math.sin(e), q = y * Math.cos(t) - z * Math.sin(t); if (q < .1) return null; return [W / 2 + x / q * f, H / 2 - (y * Math.sin(t) + z * Math.cos(t)) / q * f]; };
+  if (Math.abs(ck.yaw) < 30) { const x = W / 2 - ck.yaw / 30 * W; g.strokeStyle = '#0d1620'; g.lineWidth = Math.max(8, W * .012); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, top + 6); if (W > 700) { g.moveTo(x - W * .46, 0); g.lineTo(x - W * .5, H); g.moveTo(x + W * .46, 0); g.lineTo(x + W * .5, H); } g.stroke(); }
+  const used = [], tag = (p, txt, col, up) => { if (!p || p[0] < 10 || p[0] > W - 10 || p[1] < 120 || p[1] > top) return; font(13); const w = g.measureText(txt).width + 12, x = Math.max(4, Math.min(W - w - 4, p[0] - w / 2)); let y = p[1] - up; for (let n = 0; n < 7 && used.some(u => x < u[0] + u[2] && x + w > u[0] && Math.abs(y - u[1]) < 24); n++) y -= 25; if (y < 130) return; used.push([x, y, w]); g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[0], y + 10); g.stroke(); g.fillStyle = col; g.beginPath(); g.arc(p[0], p[1], 4, 0, 7); g.fill(); g.fillStyle = '#0b1722d9'; g.fillRect(x, y - 11, w, 22); g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(txt, x + 6, y); };
+  const short = n => n.replace(/ \(.*\)$/, '').replace(/^Florida Keys | International$/g, '').slice(0, 26), pl = placeList().filter(p => !/scene/i.test(p.n)).map(p => ({ n: p.n, ll: p.ll, d: dist(ck.ll, p.ll) })); if (flt && trk.id[0] === 'C' && flt.dest) pl.push({ n: flt.dest.code, ll: [flt.dest.lat, flt.dest.lon], d: Math.min(fltDest(), 59) });
+  pl.filter(p => p.d < 60 && p.d > .15).sort((a, b) => a.d - b.d).slice(0, 14).forEach(p => tag(spot(p.ll, 0), short(p.n) + ' ' + (dist(ck.ll, p.ll) * SMI).toFixed(dist(ck.ll, p.ll) < 9 ? 1 : 0) + ' mi', '#4ade80', 34));
+  tData.forEach(a => { if (a.alt == null || a.alt === 'GND' || now - a.pt > 45000 || (flt && a.flight === flt.cs) || trk.id === 'T:' + a.id + '|' + a.hex) return; const d = dist(ck.ll, [a.lat, a.lon]); if (d > 12 || d < .1) return; const dv = Math.round((a.alt - ck.alt) / 100) * 100; tag(spot([a.lat, a.lon], a.alt), a.id + ' ' + (d * SMI).toFixed(1) + ' mi ' + (dv > 0 ? '+' : '') + dv.toLocaleString() + ' ft', '#fbbf24', 24); });
+  g.fillStyle = '#0d1620'; g.beginPath(); g.moveTo(0, H); g.lineTo(0, top + 34); g.quadraticCurveTo(W / 2, top - 30, W, top + 34); g.lineTo(W, H); g.fill();   // panel and window posts
+  g.strokeStyle = '#2b3d4e'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, top + 34); g.quadraticCurveTo(W / 2, top - 30, W, top + 34); g.stroke();
+  const R = Math.min(dash * .3, W * .145), cy = top + dash * .52, dial = (cx, big, small, frac) => { g.fillStyle = '#05090d'; g.strokeStyle = '#5b7186'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.stroke(); if (frac != null) { g.strokeStyle = '#4ade80'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, R - 6, rad(135), rad(135 + 270 * Math.max(0, Math.min(1, frac)))); g.stroke(); } g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; font(Math.max(13, R * (big.length > 5 ? .4 : .5)), 900); g.fillText(big, cx, cy); font(12); g.fillStyle = '#a9bccd'; g.fillText(small, cx, cy + R * .52); };
+  const jet = trk.id[0] === 'C' || trk.id[0] === 'T'; dial(W / 2 - R * 2.3, s.gs == null ? '--' : String(Math.round(s.gs)), 'kt', s.gs == null ? null : s.gs / (jet ? 550 : 180)); dial(W / 2 + R * 2.3, s.alt == null ? '--' : s.gnd ? 'GND' : Math.round(s.alt).toLocaleString(), 'ft', s.alt == null ? null : s.alt / (jet ? 42000 : 5000));
+  g.save(); g.translate(W / 2, cy); g.fillStyle = '#05090d'; g.strokeStyle = '#5b7186'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.stroke(); for (let d = 0; d < 360; d += 30) { const a = rad(d - ck.hd), w = R * .78; g.fillStyle = d === 0 ? '#ff6b81' : '#cfe3f3'; font(d % 90 ? 9 : 14, 800); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(d % 90 ? String(d / 10) : 'NESW'[d / 90], Math.sin(a) * w, -Math.cos(a) * w); } g.fillStyle = '#4ade80'; g.beginPath(); g.moveTo(0, -R - 2); g.lineTo(-6, -R - 12); g.lineTo(6, -R - 12); g.fill(); g.fillStyle = '#fff'; font(Math.max(15, R * .42), 900); g.fillText(String(Math.round(ck.hd) % 360).padStart(3, '0') + '\u00b0', 0, 0); g.restore();
+}
+let ckDrag = null; ckEl.addEventListener('pointerdown', e => { if (ck && !e.target.closest('.btn')) ckDrag = { x: e.clientX, y: ck.yaw }; }); window.addEventListener('pointermove', e => { if (ckDrag && ck) ck.yaw = ((ckDrag.y - (e.clientX - ckDrag.x) * .15 + 540) % 360) - 180; }); ['pointerup', 'pointercancel'].forEach(n => window.addEventListener(n, () => { ckDrag = null; }));
+$('trkCkBtn').onclick = ckOpen; $('ckClose').onclick = ckShut; $('ckAhead').onclick = () => { if (ck) ck.yaw = 0; };
 $('homeBtn').onclick = () => { map.setView(CONFIG.center, CONFIG.zoom); worldLinks(); };
 function worldLinks() {
   const c = map.getCenter(), z = map.getZoom(), la = c.lat.toFixed(3), lo = c.lng.toFixed(3), q = '?lat=' + la + '&lon=' + lo + '&zoom=' + z;
