@@ -139,7 +139,9 @@ body.full #onbBar.on{position:fixed;top:62px;left:8px;right:8px;margin:0;z-index
 .trkRow{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-left:7px solid var(--c);border-radius:10px;padding:10px 12px;margin:8px 0;min-height:60px;cursor:pointer}.trkRow b{font-size:19px}.trkRow.on{outline:3px solid #4ade80}.trkRow span{display:block;font-size:14px;color:#cfe3f3}
 #trkBar{display:none;position:absolute;left:8px;right:8px;bottom:22px;z-index:1000;max-width:620px;margin:0 auto;background:#0f3a2af2;color:#fff;border:2px solid #4ade80;border-radius:12px;padding:6px 10px;align-items:center;gap:8px;cursor:default;pointer-events:auto}#trkBar.on{display:flex}#trkBar.paused{background:#4a3a08f2;border-color:#fbbf24}#trkBar.nosig{background:#5b1420f2;border-color:#ff6b81}
 #trkTxt{flex:1 1 auto;min-width:0;font-size:14px;line-height:1.3}#trkTxt b{font-size:17px}#trkBar .btn{min-height:44px;font-size:15px;font-weight:800;padding:6px 12px;flex:0 0 auto}
+@media(max-width:600px){#trkBar{flex-wrap:wrap}#trkTxt{flex:1 1 100%}#trkBar .btn{flex:1 1 auto}}
 body.full #trkBar{position:static;flex:1 1 100%;margin:0;max-width:none}
+.fltIn{flex:1 1 auto;min-width:0;font-size:19px;padding:10px;min-height:48px;border-radius:8px;border:2px solid #5aa9e6;background:var(--panel2);color:var(--ink);text-transform:uppercase}
 #trkBtn{border:2px solid #4ade80;font-weight:800}#trkBtn.on{background:#4ade80;color:#04210f}
 #tdDlg{display:none;position:fixed;inset:0;z-index:2100;background:#000a;padding:10px;overflow:auto}#tdDlg.open{display:block}
 #tdDlg .card{max-width:620px;margin:0 auto}#tdDlg .big{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}#tdDlg .big .btn{flex:1 1 130px;min-height:52px;font-size:17px;font-weight:800;border-width:2px}
@@ -192,8 +194,12 @@ body.full #trkBar{position:static;flex:1 1 100%;margin:0;max-width:none}
  </header>
  <div id="onbBar" role="status"></div><div id="banner"></div><div id="nogoBar"></div><div id="routeBar" style="display:none"></div>
 <div id="trkDlg" class="dlg"><div class="card" style="margin:0"><h2>Track aircraft <span class="sp"></span><button class="btn" id="trkClose" style="font-size:16px;padding:8px 14px">Close</button></h2>
- <div style="font-size:15px">Tap one and the map follows it.</div><div id="trkList"></div>
- <div class="mut" style="font-size:13px">You can also tap a Trauma Star helicopter on the map. For any other aircraft, tap it, then tap Follow.</div></div></div>
+ <div id="fltDest" style="display:none"></div>
+ <h3 style="font-size:14px;margin:4px 0 0">Airline flight</h3>
+ <form id="fltForm" class="row" style="flex-wrap:nowrap"><input id="fltNo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AA 1300" aria-label="Flight number" class="fltIn"><button class="btn" type="submit" style="min-height:48px;font-size:17px;font-weight:800">Follow</button></form>
+ <div id="fltMsg" role="status" style="font-size:14px;min-height:20px;margin-top:4px" class="mut">Number alone means American. Other airlines: DL 1074, UA 604.</div>
+ <div style="font-size:15px;margin-top:6px">Or tap one and the map follows it.</div><div id="trkList"></div>
+ <div class="mut" style="font-size:13px">You can also tap a Trauma Star helicopter on the map. For any other aircraft, tap it, then tap Follow. While you follow an airliner far away, traffic near our helicopters is not checked.</div></div></div>
 <div id="namesDlg" class="dlg"><div class="card" style="margin:0"><h2>Names on the map <span class="sp"></span><button class="btn" id="nmClose" style="font-size:16px;padding:8px 14px">Close</button></h2>
  <div class="row" style="margin:6px 0"><span style="font-size:18px">Hospitals</span><span class="sp"></span><select id="nmHosp" style="font-size:18px;padding:8px"><option value="trip">Trip only (takeoff and landing)</option><option value="all">All hospitals</option><option value="off">None</option></select></div>
  <div class="row" style="margin:6px 0"><span style="font-size:18px">Airports</span><span class="sp"></span><select id="nmApt" style="font-size:18px;padding:8px"><option value="trip">Trip only (takeoff and landing)</option><option value="all">All airports</option><option value="off">None</option></select></div>
@@ -633,6 +639,7 @@ function drawTraffic() {
   const lab = map.getZoom() >= 9, seen = {};
   tData.forEach(a => {
     if (mdOn() && MD[a.id]) return;   // drawn by the Miami-Dade layer
+    if (flt && a.flight === flt.cs) return;   // drawn by the flight tracker
     const key = a.id + '|' + (a.hex || ''); seen[key] = 1;
     const mil = a.mil, col = mil ? '#ff8a3d' : (a.heli ? '#7ee0ff' : '#9fb4c4');
     const txt = lab ? esc(a.id) + (a.alt != null ? ' ' + (a.alt === 'GND' ? 'GND' : Math.round(a.alt / 100)) : '') : '';
@@ -1730,11 +1737,14 @@ function trkInfo(id, now) {   // where it is and what to say about it
     const f = MD[v], x = f.fix, o = { name: 'Miami-Dade Air Rescue ' + f.n, tail: v, color: '#ff5a5f', m: mdMk[v] && mdMk[v].m }; if (!x) return Object.assign(o, { line: 'Not broadcasting', bad: true });
     const s = (now - x.t) / 1000, old = s > CONFIG.staleSec; return Object.assign(o, { ll: [x.lat, x.lon], bad: old, line: (old ? 'LAST SEEN ' + fmtAge(s) + ' ago, ' : '') + (x.ground ? 'on the ground' : n0(x.alt, x.gs)) });
   }
+  if (k === 'C') return fltInfo(now);
   const t = tStore[v]; if (t) trk.last = { id, a: t.a }; const a = t ? t.a : trk.last && trk.last.id === id ? trk.last.a : null; if (!a) return { name: v.split('|')[0], tail: '', line: 'No position', bad: true };
   const s = (now - a.pt) / 1000, old = s > CONFIG.staleSec; return { name: a.id, tail: a.type ? typeName(a.type, a.desc, a.cat) : '', m: tMap[v] && tMap[v].m, ll: [a.lat, a.lon], bad: old, line: (old ? 'NO SIGNAL, last seen ' + fmtAge(s) + ' ago, ' : '') + (a.alt === 'GND' ? 'on the ground' : n0(a.alt, a.gs)) };
 }
 function trkNear(ll) { const n = ll && nearestPlace(ll, 100); return n ? (n.d * SMI < 1 ? 'at ' : Math.round(n.d * SMI) + ' mi from ') + n.n : ''; }
 function trkStart(id) {
+  if (id[0] === 'T') { const t = tStore[id.slice(2)], c = t && t.a.flight; if (c && FLTCS.test(c) && AIRLINES[c.slice(0, 3)]) { fltBegin(c, t.a); id = 'C:' + c; } }
+  if (id[0] !== 'C') fltEnd();
   trk.id = id; trk.paused = false; trk.jump = true; $('trkDlg').classList.remove('open'); map.closePopup();
   if (id[0] === 'M' && !mdOn()) { $('arMdfr').checked = true; mdSet(); }
   if (id[0] === 'T' && !state.traffic) $('tgTraffic').click();
@@ -1742,20 +1752,21 @@ function trkStart(id) {
   if (!document.body.classList.contains('full') && Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) < 320) { setFull(true); setTimeout(() => { trk.jump = true; trkTick(); }, 250); return; }
   trkTick();
 }
-function trkStop() { trk.id = ''; trk.paused = false; trk.self = false; trk.last = null; trkTick(); }
+function trkStop() { fltEnd(); trk.id = ''; trk.paused = false; trk.self = false; trk.last = null; trkTick(); }
 function trkPause() { if (trk.id && !trk.paused) { trk.paused = true; trk.self = false; trkTick(); } }
-const trkBar = document.createElement('div'); trkBar.id = 'trkBar'; trkBar.innerHTML = '<div id="trkTxt"></div><button class="btn" id="trkGo">Follow again</button><button class="btn" id="trkInfoBtn">Info</button><button class="btn" id="trkStopBtn">Stop</button>';
+const trkBar = document.createElement('div'); trkBar.id = 'trkBar'; trkBar.innerHTML = '<div id="trkTxt"></div><button class="btn" id="trkGo">Follow again</button><button class="btn" id="trkDestBtn">Destination</button><button class="btn" id="trkInfoBtn">Info</button><button class="btn" id="trkStopBtn">Stop</button>';
 map.getContainer().appendChild(trkBar); L.DomEvent.disableClickPropagation(trkBar); L.DomEvent.disableScrollPropagation(trkBar);
 function trkTick() {
   const now = Date.now(), full = document.body.classList.contains('full'), home = full ? $('mapBtns') : map.getContainer(); if (trkBar.parentNode !== home) home.insertBefore(trkBar, home.firstChild);
   trkBar.classList.toggle('on', !!trk.id); [$('trkBtn'), $('trkBtn2')].forEach(b => b.classList.toggle('on', !!trk.id)); trkList(now); if (!trk.id) return;
-  const i = trkInfo(trk.id, now), near = trkNear(i.ll);
+  const i = trkInfo(trk.id, now), near = i.sub != null ? i.sub : trkNear(i.ll);
   trkBar.classList.toggle('paused', trk.paused); trkBar.classList.toggle('nosig', !trk.paused && i.bad);
   const h = (trk.paused ? 'Paused: ' : i.ll ? 'Following ' : 'Waiting for ') + '<b>' + esc(i.name) + '</b> ' + esc(i.tail) + '<br>' + esc(i.line) + (near ? '<br>' + esc(near) : '') + (i.ll ? '' : '<br>The map will jump to it when a position comes in.');
   if ($('trkTxt').innerHTML !== h) $('trkTxt').innerHTML = h;
+  $('trkDestBtn').style.display = flt && !trk.paused ? '' : 'none';
   $('trkGo').style.display = trk.paused ? '' : 'none'; $('trkInfoBtn').style.display = !trk.paused && i.m && i.ll ? '' : 'none';
   if (trk.paused || !i.ll || trk.zoom || document.hidden) return;
-  if (trk.jump) { trk.jump = false; const z = Math.max(map.getZoom(), 11); trk.self = false; map.setView(trkCenter(i, z), z); return; }   // the first jump also loads traffic for the new area
+  if (trk.jump) { trk.jump = false; const z = trk.id[0] === 'C' ? 9 : Math.max(map.getZoom(), 11); trk.self = false; map.setView(trkCenter(i, z), z); return; }   // the first jump also loads traffic for the new area
   const z = map.getZoom(), c = trkCenter(i, z), d = map.project(c, z).distanceTo(map.project(map.getCenter(), z)); if (d < 8) return;
   trk.self = true; map.panTo(c, { animate: d < 600, duration: .6, easeLinearity: .8 });
 }
@@ -1769,7 +1780,7 @@ function trkList(now) {
   if (!box.children.length) box.innerHTML = '<h3 style="font-size:14px;margin:10px 0 0">Trauma Star</h3>' + FLEET.map(f => 'F:' + f.tail).concat(['']).concat(MDFR.map(f => 'M:' + f.tail)).map(id => id ? '<button class="trkRow" data-follow="' + id + '" style="--c:' + trkInfo(id, now).color + '"></button>' : '<h3 style="font-size:14px;margin:14px 0 0">Miami-Dade Air Rescue</h3>').join('');
   box.querySelectorAll('.trkRow').forEach(r => { const id = r.dataset.follow, i = trkInfo(id, now), near = trkNear(i.ll), h = '<b>' + esc(i.name) + '</b> ' + i.tail + '<span>' + esc(i.line) + '</span>' + (near ? '<span>' + esc(near) + '</span>' : ''); r.classList.toggle('on', trk.id === id); if (r._h !== h) { r._h = h; r.innerHTML = h; } });
 }
-function trkOpen() { $('trkDlg').classList.toggle('open'); trkTick(); if (!mdOn()) getJson(RELAY + '?tails=' + MDFR.map(f => f.tail).join(','), 14000).then(mdTake).catch(() => {}); }
+function trkOpen() { $('trkDlg').classList.toggle('open'); fltDestUi(); trkTick(); if (!mdOn()) getJson(RELAY + '?tails=' + MDFR.map(f => f.tail).join(','), 14000).then(mdTake).catch(() => {}); }
 $('trkBtn').onclick = trkOpen; $('trkBtn2').onclick = trkOpen; $('trkClose').onclick = () => $('trkDlg').classList.remove('open');
 $('trkStopBtn').onclick = trkStop; $('trkGo').onclick = () => trkStart(trk.id); $('trkInfoBtn').onclick = () => { const i = trkInfo(trk.id, Date.now()); if (i.m) { i.m.togglePopup(); trkTick(); } };
 FLEET.forEach(f => { const m = marks[f.tail]; m.off('click', m._openPopup); m.on('click', () => { if (AC[f.tail].fix) trkStart('F:' + f.tail); }); });   // tap a Trauma Star helicopter: follow it. Its pop-up is under Info
@@ -1779,6 +1790,77 @@ document.addEventListener('click', e => {
 }, true);
 map.on('dragstart', trkPause); map.on('zoomstart', () => { trk.zoom = true; }); map.on('zoomend', () => { trk.zoom = false; });
 setInterval(trkTick, 1000);
+/* ---------- airline flights: found by flight number anywhere the public receivers hear them, and followed to the destination ----------
+   Free route lists go out of date, so a published leg is shown only when the aircraft is really on it. The crew can also type the airport. */
+const FLT_URL = 'https://rlsbxdksztwezncpbdgu.supabase.co/functions/v1/flight-lookup', FLTCS = /^[A-Z]{3}\d{1,4}[A-Z]{0,2}$/;
+const IATA = { AA: 'AAL', DL: 'DAL', UA: 'UAL', WN: 'SWA', B6: 'JBU', NK: 'NKS', F9: 'FFT', AS: 'ASA', G4: 'AAY', SY: 'SCX', XP: 'VXP', MX: 'MXY', HA: 'HAL', AC: 'ACA', BA: 'BAW', MQ: 'ENY', OH: 'JIA', PT: 'PDT', YX: 'RPA', OO: 'SKW', '9E': 'EDV', AMERICAN: 'AAL', DELTA: 'DAL', UNITED: 'UAL', SOUTHWEST: 'SWA', JETBLUE: 'JBU', SPIRIT: 'NKS', FRONTIER: 'FFT' };
+let flt = null, fltBusy = false, fltSeq = 0; const layFlt = L.layerGroup().addTo(map);
+function fltCodes(t) {   // what was typed, as the callsigns to try. American Eagle flights are flown under the regional airline's callsign
+  t = String(t).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/AIRLINES?|FLIGHT/g, ''); if (/^\d{1,4}$/.test(t)) t = 'AA' + t;
+  let m = t.match(/^(AMERICAN|DELTA|UNITED|SOUTHWEST|JETBLUE|SPIRIT|FRONTIER)(\d{1,4})$/) || (FLTCS.test(t) && [t, t.slice(0, 3), t.slice(3)]) || t.match(/^([A-Z][A-Z0-9]|\d[A-Z])(\d{1,4})$/); if (!m) return [];
+  const al = IATA[m[1]] || (m[1].length === 3 ? m[1] : ''); if (!al) return []; const n = m[2].replace(/^0+(?=\d)/, '');
+  return al === 'AAL' ? ['AAL', 'ENY', 'JIA', 'PDT'].map(x => x + n) : [al + n];
+}
+const fltName = cs => (AIRLINES[cs.slice(0, 3)] || cs.slice(0, 3)) + ' ' + cs.slice(3);
+function fltAc(a) { return { pt: Date.now() - (a.seen_pos != null ? +a.seen_pos : +a.seen || 0) * 1000, id: String(a.r || a.hex || '?').toUpperCase(), type: a.t || '', lat: +a.lat, lon: +a.lon, alt: a.alt_baro === 'ground' ? 'GND' : a.alt_baro != null ? +a.alt_baro : null, gs: a.gs != null ? +a.gs : null, trk: a.track != null ? +a.track : +a.true_heading || 0, hasTrk: a.track != null, desc: a.desc || '', own: a.ownOp || '', flight: (a.flight || '').trim(), cat: a.category || '', hex: a.hex || '' }; }
+async function fltAsk(cs) { const o = await getJson(FLT_URL + '?cs=' + cs, 14000), l = (o.ac || []).map(fltAc).sort((x, y) => y.pt - x.pt); return l[0] || null; }
+function fltSave() { try { if (flt) localStorage.setItem('opsmapFlt', JSON.stringify({ cs: flt.cs, a: flt.a, dest: flt.pick ? flt.dest : null, t: Date.now() })); else localStorage.removeItem('opsmapFlt'); } catch (e) {} }
+function fltBegin(cs, a, dest) {
+  fltEnd(); flt = { cs, a, legs: null, dest: dest || null, pick: !!dest, trail: [[a.lat, a.lon]], done: '' }; fltSave(); const me = flt;
+  flt.m = L.marker([a.lat, a.lon], { zIndexOffset: 900, icon: L.divIcon({ className: '', iconSize: [40, 40], iconAnchor: [20, 20], html: '<div style="position:relative"><svg class="fltIc" width="40" height="40" viewBox="0 0 24 24" style="filter:drop-shadow(0 1px 3px #000)"><path d="M12 2l2 8 8 4v2l-8-2v5l2 2v2l-4-1-4 1v-2l2-2v-5l-8 2v-2l8-4z" fill="#fff" stroke="#05111c" stroke-width=".8"/></svg><div class="hlabel" style="left:34px">' + esc(cs) + '</div></div>' }) }).bindPopup(() => trafficPopup(me.a).replace(/<div id="rt-[\s\S]*?<\/div>/, ''), { autoPan: false }).addTo(layFlt);
+  flt.tl = L.polyline(flt.trail, { color: '#fff', weight: 2, opacity: .7, interactive: false }).addTo(layFlt); flt.dl = L.polyline([], { color: '#4ade80', weight: 3, dashArray: '8 8', interactive: false }).addTo(layFlt);
+  fltRoutes(me); drawTraffic();
+}
+async function fltRoutes(me) { try { const o = await getJson(FLT_URL + '?route=' + me.cs, 14000); me.legs = (o.legs || []).filter(l => l.from.code !== l.to.code); } catch (e) { me.legs = null; me.rt = Date.now(); return; } if (flt === me) { fltPick(); trkTick(); fltDestUi(); } }
+function fltEnd() { fltSeq++; if (!flt) return; flt = null; layFlt.clearLayers(); fltSave(); fltDestUi(); }
+function fltFits(l, a) {   // is the aircraft really on this leg: near the line between the airports, and not flying away from the destination
+  const p = [a.lat, a.lon], A = [l.from.lat, l.from.lon], B = [l.to.lat, l.to.lon], d = dist(A, B), x = dist(A, p), y = dist(p, B); if (x + y > d * 1.1 + 40) return false;
+  if (a.alt === 'GND') return y > 5 || x > 5; return !(a.hasTrk && x > 40 && y > 60 && Math.abs((brg(p, B) - a.trk + 540) % 360 - 180) > 90);
+}
+function fltPick() {   // choose the published leg that matches; keep a choice typed by the crew
+  if (!flt || flt.pick || flt.done || !flt.legs) return; const ok = flt.legs.filter(l => fltFits(l, flt.a) && !(flt.a.alt === 'GND' && dist([flt.a.lat, flt.a.lon], [l.to.lat, l.to.lon]) < 5));
+  const keep = flt.dest && ok.find(l => l.to.code === flt.dest.code); const l = keep || ok[0]; flt.dest = l ? l.to : null; flt.unsure = new Set(ok.map(x => x.to.code)).size > 1;
+}
+function fltTake(a) { if (!flt || a.pt <= flt.a.pt + 500) return; if (dist([flt.a.lat, flt.a.lon], [a.lat, a.lon]) > .05) { flt.trail.push([a.lat, a.lon]); if (flt.trail.length > 600) flt.trail.shift(); flt.tl.setLatLngs(flt.trail); } flt.a = a; fltArrive(); fltPick(); fltSave(); }   // arrival first, or a landing would jump to the flight's next leg
+const fltDest = () => flt && flt.dest ? dist([flt.a.lat, flt.a.lon], [flt.dest.lat, flt.dest.lon]) : null;
+function fltArrive() {
+  const d = fltDest(); if (d == null || flt.done || flt.a.alt !== 'GND' || d > 5) return;
+  flt.done = 'LANDED at ' + flt.dest.code + ', first seen on the ground ' + hhmm(flt.a.pt / 1000); toast(fltName(flt.cs) + ' has landed at ' + flt.dest.code, false);
+}
+async function fltPoll() {   // the area feed usually has it already; ask by flight number only when that is quiet
+  if (!flt || fltBusy || document.hidden) return; const me = flt; Object.keys(tStore).forEach(k => { if (tStore[k].a.flight === me.cs) fltTake(tStore[k].a); });
+  if (!me.legs && Date.now() - (me.rt || Date.now()) > 60000) { me.rt = Date.now(); fltRoutes(me); }
+  if (Date.now() - me.a.pt < 20000 || me.done) return; fltBusy = true; try { const a = await fltAsk(me.cs); if (a && flt === me) fltTake(a); } catch (e) {} fltBusy = false;
+}
+function fltPos(now) { const a = flt.a, s = Math.min(Math.max((now - a.pt) / 1000, 0), 40); return a.gs > 60 && a.hasTrk && a.alt !== 'GND' ? move([a.lat, a.lon], a.trk, a.gs * s / 3600) : [a.lat, a.lon]; }
+function fltInfo(now) {
+  if (!flt) return { name: 'Flight', tail: '', line: 'No position', bad: true };
+  const a = flt.a, ll = fltPos(now), s = (now - a.pt) / 1000, old = s > 90 && !flt.done, gnd = a.alt === 'GND', D = flt.dest; let sub = flt.legs ? 'Destination not known. Tap Destination to set it.' : 'Looking up the destination';
+  if (D) { const d = dist(ll, [D.lat, D.lon]), min = d / a.gs * 60; sub = 'To ' + D.code + (D.city ? ' ' + D.city : '') + (flt.unsure && !flt.pick ? ' (not certain)' : '') + (flt.done ? '' : ', ' + Math.round(d * SMI) + ' mi to go' + (!gnd && a.gs > 100 && s < 600 ? ', about ' + hmin(min) + ' (' + hhmm(now / 1000 + min * 60) + ')' : '')); }
+  const near = D && old && !gnd && a.alt != null && a.alt < 5000 && dist([a.lat, a.lon], [D.lat, D.lon]) < 20;
+  return { name: fltName(flt.cs), tail: flt.cs.slice(0, 3) === 'AAL' ? '' : flt.cs, m: flt.m, ll, bad: old, sub, line: flt.done || (near ? 'LIKELY LANDED, not confirmed. Last seen ' + fmtAge(s) + ' ago' : (old ? 'NO SIGNAL, last seen ' + fmtAge(s) + ' ago, ' : '') + (gnd ? 'on the ground' : (a.alt == null ? 'altitude unknown' : a.alt.toLocaleString() + ' ft') + (a.gs != null ? ', ' + Math.round(a.gs * SMI) + ' mph' : ''))) };
+}
+function fltDraw() { if (!flt) return; const ll = fltPos(Date.now()); flt.m.setLatLng(ll); const e = flt.m.getElement(), i = e && e.querySelector('.fltIc'); if (i) i.style.transform = 'rotate(' + (flt.a.trk || 0) + 'deg)'; flt.dl.setLatLngs(flt.dest && !flt.done ? [ll, [flt.dest.lat, flt.dest.lon]] : []);
+  const k = flt.dest ? flt.dest.code : ''; if (flt.dk !== k) { flt.dk = k; if (flt.dm) layFlt.removeLayer(flt.dm); flt.dm = k ? L.circleMarker([flt.dest.lat, flt.dest.lon], { radius: 9, color: '#fff', weight: 2, fillColor: '#4ade80', fillOpacity: 1, interactive: false }).bindTooltip(k, { permanent: true, direction: 'top', className: 'basetip' }).addTo(layFlt) : null; } }
+const fltSay = (t, bad) => { $('fltMsg').textContent = t; $('fltMsg').style.color = bad ? '#ffb14a' : ''; };
+$('fltForm').onsubmit = async e => {
+  e.preventDefault(); const cs = fltCodes($('fltNo').value); if (!cs.length) { fltSay('Type the airline and number, for example AA 1300.', true); return; }
+  $('fltNo').blur(); fltSay('Looking for ' + fltName(cs[0])); const seq = ++fltSeq; let err = 0, a = null, c = '';
+  for (c of cs) { try { a = await fltAsk(c); } catch (x) { err++; } if (seq !== fltSeq) return; if (a) break; }
+  if (!a) { fltSay(err === cs.length ? 'The flight feed is not answering. Try again in a minute.' : fltName(cs[0]) + ' is not on the tracking feed right now. It may not have left yet, may have landed, or may be out of receiver range.', true); return; }
+  fltSay(''); $('fltNo').value = ''; fltBegin(c, a); trkStart('C:' + c);
+};
+function fltDestUi() {
+  const b = $('fltDest'); b.style.display = flt ? '' : 'none'; if (!flt) { b.innerHTML = ''; return; } const L2 = []; (flt.legs || []).filter(l => fltFits(l, flt.a)).forEach(l => { if (!L2.some(x => x.code === l.to.code)) L2.push(l.to); }); flt.opts = L2;
+  b.innerHTML = '<div style="border:2px solid #4ade80;border-radius:10px;padding:10px;margin-bottom:12px"><b style="font-size:17px">Where is ' + esc(fltName(flt.cs)) + ' going?</b>' + (L2.length ? '<div class="row">' + L2.map((x, i) => '<button class="btn' + (flt.dest && flt.dest.code === x.code ? ' on' : '') + '" type="button" data-fd="' + i + '" style="min-height:44px">' + esc(x.code + ' ' + (x.city || '')) + '</button>').join('') + '</div>' : '<div class="mut" style="margin-top:4px">No published route matches where this aircraft is.</div>') + '<form id="fdForm" class="row" style="flex-wrap:nowrap"><input id="fdIn" class="fltIn" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="DFW" aria-label="Destination airport code"><button class="btn" type="submit" style="min-height:48px;font-weight:800">Set</button></form><div id="fdMsg" style="font-size:14px;color:#ffb14a"></div><a target="_blank" rel="noopener" style="display:inline-block;padding:8px 0;color:#7cc4ff" href="https://www.flightaware.com/live/flight/' + encodeURIComponent(flt.cs) + '">Check this flight on FlightAware</a></div>';
+  const set = d => { if (!flt) return; flt.dest = d; flt.pick = true; flt.done = ''; fltArrive(); fltSave(); trkStart(trk.id); };
+  b.querySelectorAll('[data-fd]').forEach(x => { x.onclick = () => set(flt.opts[+x.dataset.fd]); });
+  $('fdForm').onsubmit = async e => { e.preventDefault(); const c = $('fdIn').value.trim().toUpperCase(), me = flt; if (!/^[A-Z0-9]{3,4}$/.test(c)) { $('fdMsg').textContent = 'Type the airport code, for example DFW.'; return; } const k = (flt.legs || []).map(l => [l.from, l.to]).flat().find(x => x.code === c); if (k) { set(k); return; }
+    $('fdMsg').textContent = 'Looking up ' + c; try { const o = await getJson(FLT_URL + '?apt=' + (c.length === 3 ? 'K' + c : c), 12000); if (flt === me) set({ code: o.code, city: '', lat: o.lat, lon: o.lon }); } catch (x) { if ($('fdMsg')) $('fdMsg').textContent = /404/.test(x.message) ? 'Airport not found. Outside the mainland US use the 4-letter code, for example MWCR.' : 'Airport lookup is not answering. Try again.'; } };
+}
+$('trkDestBtn').onclick = () => { $('trkDlg').classList.add('open'); fltDestUi(); trkTick(); $('trkDlg').scrollTop = 0; };
+setInterval(fltPoll, 5000); setInterval(fltDraw, 1000);
+(function () { const o = ld('opsmapFlt', null); if (o && o.a && Date.now() - o.t < 6 * 3600000) { fltBegin(o.cs, o.a, o.dest); trk.id = 'C:' + o.cs; trk.paused = true; fltDraw(); trkTick(); } else if (o) { try { localStorage.removeItem('opsmapFlt'); } catch (e) {} } })();   // reopened mid-flight: offer to pick it up again
 $('homeBtn').onclick = () => { map.setView(CONFIG.center, CONFIG.zoom); worldLinks(); };
 function worldLinks() {
   const c = map.getCenter(), z = map.getZoom(), la = c.lat.toFixed(3), lo = c.lng.toFixed(3), q = '?lat=' + la + '&lon=' + lo + '&zoom=' + z;
