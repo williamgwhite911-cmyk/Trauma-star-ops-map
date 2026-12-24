@@ -135,6 +135,12 @@ body.full #onbBar.on{position:fixed;top:62px;left:8px;right:8px;margin:0;z-index
 #altNow{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap;margin:8px 0 2px}#altNow b{font-size:30px;line-height:1.1}
 #altSvg{display:block;width:100%;height:210px;touch-action:pan-y}#altSvg text{fill:#a9bccd;font-size:12px}#altTip{min-height:20px;font-size:14px;font-weight:700}
 #altList{margin:6px 0 0;padding:0;list-style:none;font-size:15px;line-height:1.4}#altList li{padding:6px 0;border-top:1px solid var(--line);display:flex;gap:10px}#altList time{flex:0 0 72px;color:#a9bccd}
+#trkDlg{display:none;position:fixed;left:8px;right:8px;top:64px;max-width:460px;max-height:78vh;overflow:auto;z-index:1500;box-shadow:0 10px 34px #000b;border-radius:12px}#trkDlg.open{display:block}
+.trkRow{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-left:7px solid var(--c);border-radius:10px;padding:10px 12px;margin:8px 0;min-height:60px;cursor:pointer}.trkRow b{font-size:19px}.trkRow.on{outline:3px solid #4ade80}.trkRow span{display:block;font-size:14px;color:#cfe3f3}
+#trkBar{display:none;position:absolute;left:8px;right:8px;bottom:22px;z-index:1000;max-width:620px;margin:0 auto;background:#0f3a2af2;color:#fff;border:2px solid #4ade80;border-radius:12px;padding:6px 10px;align-items:center;gap:8px;cursor:default;pointer-events:auto}#trkBar.on{display:flex}#trkBar.paused{background:#4a3a08f2;border-color:#fbbf24}#trkBar.nosig{background:#5b1420f2;border-color:#ff6b81}
+#trkTxt{flex:1 1 auto;min-width:0;font-size:14px;line-height:1.3}#trkTxt b{font-size:17px}#trkBar .btn{min-height:44px;font-size:15px;font-weight:800;padding:6px 12px;flex:0 0 auto}
+body.full #trkBar{position:static;flex:1 1 100%;margin:0;max-width:none}
+#trkBtn{border:2px solid #4ade80;font-weight:800}#trkBtn.on{background:#4ade80;color:#04210f}
 #tdDlg{display:none;position:fixed;inset:0;z-index:2100;background:#000a;padding:10px;overflow:auto}#tdDlg.open{display:block}
 #tdDlg .card{max-width:620px;margin:0 auto}#tdDlg .big{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}#tdDlg .big .btn{flex:1 1 130px;min-height:52px;font-size:17px;font-weight:800;border-width:2px}
 #tdDlg .btn.on{background:#eaf3fb;color:#0b1a26;border-color:#fff}#tdDlg .btn[data-r=weather].on{background:#d50032;color:#fff;border-color:#fff}
@@ -163,6 +169,7 @@ body.full #onbBar.on{position:fixed;top:62px;left:8px;right:8px;margin:0;z-index
   <span class="src" id="srcs">sources: starting</span>
   <button class="tg" id="tgTSS" title="TS South: trips start at the LKMC helipad">TSS</button>
   <button class="tg" id="tgTSN" title="TS North: trips start at the Marathon Sheriff aviation hangar">TSN</button>
+  <button class="btn" id="trkBtn" title="Pick an aircraft and the map follows it">Track aircraft</button>
   <button class="btn" id="areaBtn" title="Map details: turn map layers on and off">Map details</button>
   <button class="tg on" id="tgRadar">Radar</button>
   <button class="tg on" id="tgLtg" title="NOAA lightning density, updated about every 15 minutes. Not individual live strikes.">Lightning</button>
@@ -184,6 +191,9 @@ body.full #onbBar.on{position:fixed;top:62px;left:8px;right:8px;margin:0;z-index
   <button class="btn" id="tdBtn" style="border-color:#ff6b81">Turn down flight</button>
  </header>
  <div id="onbBar" role="status"></div><div id="banner"></div><div id="nogoBar"></div><div id="routeBar" style="display:none"></div>
+<div id="trkDlg" class="dlg"><div class="card" style="margin:0"><h2>Track aircraft <span class="sp"></span><button class="btn" id="trkClose" style="font-size:16px;padding:8px 14px">Close</button></h2>
+ <div style="font-size:15px">Tap one and the map follows it.</div><div id="trkList"></div>
+ <div class="mut" style="font-size:13px">You can also tap a Trauma Star helicopter on the map. For any other aircraft, tap it, then tap Follow.</div></div></div>
 <div id="namesDlg" class="dlg"><div class="card" style="margin:0"><h2>Names on the map <span class="sp"></span><button class="btn" id="nmClose" style="font-size:16px;padding:8px 14px">Close</button></h2>
  <div class="row" style="margin:6px 0"><span style="font-size:18px">Hospitals</span><span class="sp"></span><select id="nmHosp" style="font-size:18px;padding:8px"><option value="trip">Trip only (takeoff and landing)</option><option value="all">All hospitals</option><option value="off">None</option></select></div>
  <div class="row" style="margin:6px 0"><span style="font-size:18px">Airports</span><span class="sp"></span><select id="nmApt" style="font-size:18px;padding:8px"><option value="trip">Trip only (takeoff and landing)</option><option value="all">All airports</option><option value="off">None</option></select></div>
@@ -633,7 +643,7 @@ function drawTraffic() {
     if (!o) {
       const m = L.marker([a.lat, a.lon], { icon: mkIcon(), zIndexOffset: -100 }).addTo(map);
       o = tMap[key] = { m, ik, a };
-      m.bindPopup(() => trafficPopup(o.a), { autoPan: false }).on('popupopen', e => { popFit(e); routeFill(o.a); }).bindTooltip(tip);
+      m.bindPopup(() => trafficPopup(o.a) + trkBtnHtml('T:' + key), { autoPan: false }).on('popupopen', e => { popFit(e); routeFill(o.a); }).bindTooltip(tip);
     } else {
       o.a = a; o.m.setLatLng([a.lat, a.lon]);
       if (o.ik !== ik) { o.ik = ik; o.m.setIcon(mkIcon()); }
@@ -904,7 +914,7 @@ function mdDraw() {
     const body = '<b>' + name + '</b> ' + f.tail + ' &middot; <b>' + esc(st) + '</b><br>' + esc(line) + '<br><span class="mut">Position ' + age + '</span>' + (sc ? '<br><b>' + esc(sc) + '</b>' : '');
     const key = [Math.round((x.trk || 0) / 5), old, up, sec > CONFIG.lostSec].join(); let o = mdMk[f.tail];
     const icon = () => L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22], html: '<div class="hw' + (up && sec <= CONFIG.lostSec ? '' : ' still') + '" style="width:44px;height:44px;position:relative' + (old ? ';opacity:.5' : '') + '"><div style="width:44px;height:44px;transform:rotate(' + (x.trk || 0) + 'deg)">' + heliSvg('#ff5a5f') + '</div><div class="hlabel">AR' + f.n + '</div></div>' });
-    if (!o) { o = mdMk[f.tail] = { m: L.marker(p, { icon: icon(), title: 'Miami-Dade ' + name, zIndexOffset: 200 }).addTo(layMd), key }; o.m.bindPopup(() => '<div style="font-size:15px;font-weight:800">Miami-Dade Fire Rescue</div>' + o.body, { autoPan: false }); }
+    if (!o) { o = mdMk[f.tail] = { m: L.marker(p, { icon: icon(), title: 'Miami-Dade ' + name, zIndexOffset: 200 }).addTo(layMd), key }; o.m.bindPopup(() => '<div style="font-size:15px;font-weight:800">Miami-Dade Fire Rescue</div>' + o.body + trkBtnHtml('M:' + f.tail), { autoPan: false }); }
     else { o.m.setLatLng(p); if (o.key !== key) { o.m.setIcon(icon()); o.key = key; } }
     o.body = body; html += '<div class="mdr" data-ll="' + p.join() + '" style="margin-top:6px;padding:6px 8px;border-left:4px solid #ff5a5f;background:var(--panel2);border-radius:6px;cursor:pointer;color:var(--ink)' + (old ? ';opacity:.75' : '') + '">' + body + '</div>';
   });
@@ -1580,7 +1590,7 @@ function setFull(on) {
   try { if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
   setTimeout(() => map.invalidateSize(), 150);
 }
-const mb = document.createElement('div'); mb.id = 'mapBtns'; mb.innerHTML = '<button class="btn" id="infoBtn">Show info</button><button class="btn" id="allBtn2">All aircraft</button><button class="btn" id="cleanBtn2">Clean map</button><button class="btn" id="goPill">...</button><button class="btn" id="altBtn2">Altitude</button><button class="btn" id="onbBtn2">On board</button><button class="btn" id="tdBtn2">Turn down</button>'; document.body.appendChild(mb);
+const mb = document.createElement('div'); mb.id = 'mapBtns'; mb.innerHTML = '<button class="btn" id="infoBtn">Show info</button><button class="btn" id="trkBtn2">Track aircraft</button><button class="btn" id="allBtn2">All aircraft</button><button class="btn" id="cleanBtn2">Clean map</button><button class="btn" id="goPill">...</button><button class="btn" id="altBtn2">Altitude</button><button class="btn" id="onbBtn2">On board</button><button class="btn" id="tdBtn2">Turn down</button>'; document.body.appendChild(mb);
 $('infoBtn').onclick = () => { const on = document.body.classList.toggle('info'); $('infoBtn').textContent = on ? 'Hide info' : 'Show info'; if (!on) togglePanel(false); };
 function showAll() { const pts = FLEET.map(f => curPos(AC[f.tail], Date.now())).filter(Boolean); if (!pts.length) { toast('No aircraft position received yet', false); return; } if (pts.length === 1) map.setView(pts[0], 10); else map.fitBounds(pts, { padding: [70, 70], maxZoom: 12 }); }
 $('goPill').onclick = () => { goOpen = true; drawGo(); if (!document.body.classList.contains('info')) $('infoBtn').click(); }; drawGo();
@@ -1705,6 +1715,70 @@ $('fsBtn').onclick = () => setFull(true);
 fsExit.onclick = () => setFull(false);
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('full')) setFull(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('full')) setFull(false); });
+/* ---------- track one aircraft: the map keeps it in view until Stop. Dragging the map pauses it. id is F:tail (Trauma Star), M:tail (Miami-Dade) or T:key (other traffic) ---------- */
+const trk = { id: '', paused: false, self: false, zoom: false, last: null, jump: false };
+function trkBtnHtml(id) { return trk.id === id && !trk.paused ? '<div style="font-weight:800;color:#15803d;margin-top:8px">Following this aircraft</div>' : '<button class="btn" data-follow="' + esc(id) + '" style="display:block;width:100%;min-height:44px;margin-top:8px;font-size:16px;font-weight:800;background:#15803d;color:#fff">Follow this aircraft</button>'; }
+function trkInfo(id, now) {   // where it is and what to say about it
+  const k = id.slice(0, 1), v = id.slice(2), n0 = (ft0, kt) => (ft0 == null ? 'altitude unknown' : Math.round(ft0).toLocaleString() + ' ft') + (kt != null ? ', ' + Math.round(kt * SMI) + ' mph (' + Math.round(kt) + ' kt)' : '');
+  if (k === 'F') {
+    const f = FLEET.find(x => x.tail === v), a = AC[v], st = status(a, now), x = a.fix, o = { name: f.name, tail: v, color: f.color, m: marks[v] };
+    if (!x) return Object.assign(o, { line: 'No position yet', bad: true });
+    const eta = etaNow && etaNow.f === f && etaNow.min != null && st.k === 'air' ? ', ETA ' + hmin(etaNow.min) : '';
+    return Object.assign(o, { ll: curPos(a, now), bad: st.k === 'lost' || st.k === 'stale', line: st.label + (a.down ? '' : ', ' + n0(x.alt, x.gs)) + eta });
+  }
+  if (k === 'M') {
+    const f = MD[v], x = f.fix, o = { name: 'Miami-Dade Air Rescue ' + f.n, tail: v, color: '#ff5a5f', m: mdMk[v] && mdMk[v].m }; if (!x) return Object.assign(o, { line: 'Not broadcasting', bad: true });
+    const s = (now - x.t) / 1000, old = s > CONFIG.staleSec; return Object.assign(o, { ll: [x.lat, x.lon], bad: old, line: (old ? 'LAST SEEN ' + fmtAge(s) + ' ago, ' : '') + (x.ground ? 'on the ground' : n0(x.alt, x.gs)) });
+  }
+  const t = tStore[v]; if (t) trk.last = { id, a: t.a }; const a = t ? t.a : trk.last && trk.last.id === id ? trk.last.a : null; if (!a) return { name: v.split('|')[0], tail: '', line: 'No position', bad: true };
+  const s = (now - a.pt) / 1000, old = s > CONFIG.staleSec; return { name: a.id, tail: a.type ? typeName(a.type, a.desc, a.cat) : '', m: tMap[v] && tMap[v].m, ll: [a.lat, a.lon], bad: old, line: (old ? 'NO SIGNAL, last seen ' + fmtAge(s) + ' ago, ' : '') + (a.alt === 'GND' ? 'on the ground' : n0(a.alt, a.gs)) };
+}
+function trkNear(ll) { const n = ll && nearestPlace(ll, 100); return n ? (n.d * SMI < 1 ? 'at ' : Math.round(n.d * SMI) + ' mi from ') + n.n : ''; }
+function trkStart(id) {
+  trk.id = id; trk.paused = false; trk.jump = true; $('trkDlg').classList.remove('open'); map.closePopup();
+  if (id[0] === 'M' && !mdOn()) { $('arMdfr').checked = true; mdSet(); }
+  if (id[0] === 'T' && !state.traffic) $('tgTraffic').click();
+  const r = map.getContainer().getBoundingClientRect();   // on a phone most of the map is below the buttons: open the full screen map
+  if (!document.body.classList.contains('full') && Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) < 320) { setFull(true); setTimeout(() => { trk.jump = true; trkTick(); }, 250); return; }
+  trkTick();
+}
+function trkStop() { trk.id = ''; trk.paused = false; trk.self = false; trk.last = null; trkTick(); }
+function trkPause() { if (trk.id && !trk.paused) { trk.paused = true; trk.self = false; trkTick(); } }
+const trkBar = document.createElement('div'); trkBar.id = 'trkBar'; trkBar.innerHTML = '<div id="trkTxt"></div><button class="btn" id="trkGo">Follow again</button><button class="btn" id="trkInfoBtn">Info</button><button class="btn" id="trkStopBtn">Stop</button>';
+map.getContainer().appendChild(trkBar); L.DomEvent.disableClickPropagation(trkBar); L.DomEvent.disableScrollPropagation(trkBar);
+function trkTick() {
+  const now = Date.now(), full = document.body.classList.contains('full'), home = full ? $('mapBtns') : map.getContainer(); if (trkBar.parentNode !== home) home.insertBefore(trkBar, home.firstChild);
+  trkBar.classList.toggle('on', !!trk.id); [$('trkBtn'), $('trkBtn2')].forEach(b => b.classList.toggle('on', !!trk.id)); trkList(now); if (!trk.id) return;
+  const i = trkInfo(trk.id, now), near = trkNear(i.ll);
+  trkBar.classList.toggle('paused', trk.paused); trkBar.classList.toggle('nosig', !trk.paused && i.bad);
+  const h = (trk.paused ? 'Paused: ' : i.ll ? 'Following ' : 'Waiting for ') + '<b>' + esc(i.name) + '</b> ' + esc(i.tail) + '<br>' + esc(i.line) + (near ? '<br>' + esc(near) : '') + (i.ll ? '' : '<br>The map will jump to it when a position comes in.');
+  if ($('trkTxt').innerHTML !== h) $('trkTxt').innerHTML = h;
+  $('trkGo').style.display = trk.paused ? '' : 'none'; $('trkInfoBtn').style.display = !trk.paused && i.m && i.ll ? '' : 'none';
+  if (trk.paused || !i.ll || trk.zoom || document.hidden) return;
+  if (trk.jump) { trk.jump = false; const z = Math.max(map.getZoom(), 11); trk.self = false; map.setView(trkCenter(i, z), z); return; }   // the first jump also loads traffic for the new area
+  const z = map.getZoom(), c = trkCenter(i, z), d = map.project(c, z).distanceTo(map.project(map.getCenter(), z)); if (d < 8) return;
+  trk.self = true; map.panTo(c, { animate: d < 600, duration: .6, easeLinearity: .8 });
+}
+function trkCenter(i, z) {   // keeps the aircraft clear of the bar, and low enough for its pop-up when that is open
+  const s = map.getSize(), full = document.body.classList.contains('full'), bar = full ? $('mapBtns').offsetHeight + 24 : trkBar.offsetHeight + 22, pop = i.m && i.m.isPopupOpen && i.m.isPopupOpen() && i.m.getPopup().getElement();
+  let y = Math.max(40, (s.y - bar) / 2); if (pop) y = Math.max(y, pop.offsetHeight + 28);
+  return map.unproject(map.project(i.ll, z).add([0, s.y / 2 - y]), z);
+}
+function trkList(now) {
+  if (!$('trkDlg').classList.contains('open')) return; const box = $('trkList');
+  if (!box.children.length) box.innerHTML = '<h3 style="font-size:14px;margin:10px 0 0">Trauma Star</h3>' + FLEET.map(f => 'F:' + f.tail).concat(['']).concat(MDFR.map(f => 'M:' + f.tail)).map(id => id ? '<button class="trkRow" data-follow="' + id + '" style="--c:' + trkInfo(id, now).color + '"></button>' : '<h3 style="font-size:14px;margin:14px 0 0">Miami-Dade Air Rescue</h3>').join('');
+  box.querySelectorAll('.trkRow').forEach(r => { const id = r.dataset.follow, i = trkInfo(id, now), near = trkNear(i.ll), h = '<b>' + esc(i.name) + '</b> ' + i.tail + '<span>' + esc(i.line) + '</span>' + (near ? '<span>' + esc(near) + '</span>' : ''); r.classList.toggle('on', trk.id === id); if (r._h !== h) { r._h = h; r.innerHTML = h; } });
+}
+function trkOpen() { $('trkDlg').classList.toggle('open'); trkTick(); if (!mdOn()) getJson(RELAY + '?tails=' + MDFR.map(f => f.tail).join(','), 14000).then(mdTake).catch(() => {}); }
+$('trkBtn').onclick = trkOpen; $('trkBtn2').onclick = trkOpen; $('trkClose').onclick = () => $('trkDlg').classList.remove('open');
+$('trkStopBtn').onclick = trkStop; $('trkGo').onclick = () => trkStart(trk.id); $('trkInfoBtn').onclick = () => { const i = trkInfo(trk.id, Date.now()); if (i.m) { i.m.togglePopup(); trkTick(); } };
+FLEET.forEach(f => { const m = marks[f.tail]; m.off('click', m._openPopup); m.on('click', () => { if (AC[f.tail].fix) trkStart('F:' + f.tail); }); });   // tap a Trauma Star helicopter: follow it. Its pop-up is under Info
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-follow]'); if (b) { trkStart(b.dataset.follow); return; }
+  if (e.target.closest('#homeBtn,#allBtn,#allBtn2,#tgTSS,#tgTSN,#worldZoom,#tpGo,#tpChain,#watchOut .w,#tfList tr.go,#mdfrOut .mdr,[data-center]')) trkPause();   // these move the map somewhere else on purpose
+}, true);
+map.on('dragstart', trkPause); map.on('zoomstart', () => { trk.zoom = true; }); map.on('zoomend', () => { trk.zoom = false; });
+setInterval(trkTick, 1000);
 $('homeBtn').onclick = () => { map.setView(CONFIG.center, CONFIG.zoom); worldLinks(); };
 function worldLinks() {
   const c = map.getCenter(), z = map.getZoom(), la = c.lat.toFixed(3), lo = c.lng.toFixed(3), q = '?lat=' + la + '&lon=' + lo + '&zoom=' + z;
@@ -1716,9 +1790,10 @@ function worldLinks() {
 function worldLinksOld() { const c = map.getCenter(), z = map.getZoom(), q = '?lat=' + c.lat.toFixed(3) + '&lon=' + c.lng.toFixed(3) + '&zoom=' + z; $('lnkWorld').href = 'https://globe.airplanes.live/' + q; $('lnkAdsbx').href = 'https://globe.adsbexchange.com/' + q; }
 $('lnkWorld').onclick = e => { e.stopPropagation(); const m = $('worldMenu'); m.style.display = m.style.display === 'block' ? 'none' : 'block'; };
 document.addEventListener('click', e => { if (!e.target.closest('#worldMenu')) $('worldMenu').style.display = 'none'; });
-map.on('moveend', worldLinks); worldLinks();
+map.on('moveend', () => { if (!(trk.id && $('worldMenu').style.display === 'block')) worldLinks(); }); worldLinks();
 map.on('zoomend', drawTraffic);
-map.on('moveend', () => { clearTimeout(loadTraffic._t); loadTraffic._t = setTimeout(loadTraffic, 600); });
+map.on('moveend', () => { if (trk.self) { trk.self = false; return; }   // a follow step: the 15-second refresh is enough
+  clearTimeout(loadTraffic._t); loadTraffic._t = setTimeout(loadTraffic, 600); });
 </script>
 </body>
 </html>
