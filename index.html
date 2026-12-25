@@ -760,8 +760,10 @@ async function loadTraffic() {
 const APT = { KEYW: 'Key West International', KMTH: 'Florida Keys Marathon International', KTMB: 'Miami Executive (Kendall-Tamiami)', KHST: 'Homestead Air Reserve Base', KMIA: 'Miami International' };
 const CATWORD = { VFR: 'Good flying weather', MVFR: 'Marginal', IFR: 'Poor, instrument conditions', LIFR: 'Very poor, low instrument conditions', U: 'Unknown' };
 function compass(d) { return ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(d / 45) % 8]; }
+/* a report can arrive with parts missing: never call that clear */
+function skyClear(m) { return (m.clouds || []).some(c => /^(CLR|SKC|NCD|NSC|CAVOK)$/.test(c.cover || '')) || /\s(CLR|SKC|NCD|NSC|CAVOK)\b/.test(String(m.rawOb || '').split(/\sRMK\b/)[0]); }
 function plainWx(m) {
-  const out = [];
+  const out = [], miss = []; if (m.wspd == null) miss.push('wind'); if (m.visib == null || m.visib === '') miss.push('visibility');
   if (m.wspd != null) { if (m.wspd === 0) out.push('Calm wind'); else out.push('Wind ' + (typeof m.wdir === 'number' ? 'from the ' + compass(m.wdir) + ' ' : '') + m.wspd + ' kt' + (m.wgst ? ', gusting ' + m.wgst + ' kt' : '')); }
   if (m.visib != null) out.push('visibility ' + String(m.visib).replace('+', '') + (String(m.visib).indexOf('+') >= 0 ? '+' : '') + ' mi');
   const WX = { RA: 'rain', SH: 'showers', TS: 'thunderstorm', DZ: 'drizzle', BR: 'mist', FG: 'fog', HZ: 'haze', FU: 'smoke', SQ: 'squalls', GR: 'hail', GS: 'small hail', SN: 'snow', FC: 'funnel cloud', DS: 'dust storm', SS: 'sandstorm', VC: 'nearby' };
@@ -769,13 +771,13 @@ function plainWx(m) {
   const CL = { FEW: 'few clouds', SCT: 'scattered clouds', BKN: 'broken clouds', OVC: 'overcast', VV: 'sky obscured' };
   const cl = (m.clouds || []).filter(c => CL[c.cover]);
   if (cl.length) out.push(cl.map(c => CL[c.cover] + (c.base != null ? ' at ' + Number(c.base).toLocaleString() + ' ft' : '')).join(', '));
-  else out.push('clear skies');
+  else if (skyClear(m)) out.push('clear skies'); else miss.push('sky and ceiling');
   const ceil = (m.clouds || []).find(c => (c.cover === 'BKN' || c.cover === 'OVC' || c.cover === 'VV') && c.base != null);
   if (ceil) out.push('ceiling ' + Number(ceil.base).toLocaleString() + ' ft');
   if (m.temp != null) out.push(Math.round(m.temp * 9 / 5 + 32) + '\u00b0F');
   if (m.altim != null) out.push('altimeter ' + (m.altim * 0.02953).toFixed(2));
   const t = m.obsTime ? new Date(m.obsTime * 1000) : null; if (t) out.push('observed ' + Math.max(0, Math.round((Date.now() - t) / 60000)) + ' min ago');
-  const s = out.join(', '); return s.charAt(0).toUpperCase() + s.slice(1) + '.';
+  const s = out.join(', '); return (miss.length ? 'NOT REPORTED: ' + miss.join(', ') + '. ' : '') + s.charAt(0).toUpperCase() + s.slice(1) + '.';
 }
 /* AW139 single-pilot VFR minimums (set by the operator; edit in the Airport weather card) */
 let MINS = Object.assign({ dayCeil: 800, dayVis: 3, nightCeil: 800, nightVis: 3 }, (function () { try { return JSON.parse(localStorage.getItem('opsmapMins2') || '{}'); } catch (e) { return {}; } })());
