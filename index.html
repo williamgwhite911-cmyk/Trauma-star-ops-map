@@ -126,6 +126,7 @@ body.full:not(.info) #tripBar,body.full:not(.info) #msnStrip,body.full #routeBar
 #goCard{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;text-align:left;font:inherit;border:0;border-radius:10px;padding:8px 12px;cursor:pointer;background:#4b5f70;color:#fff}
 #goCard .lv{font-size:26px;font-weight:900;line-height:1.1}#goCard .it{font-size:14px;font-weight:700}#goCard .why{flex:1 1 100%;font-size:14px;font-weight:600;line-height:1.4}
 #goCard.GO,#mapBtns #goPill.GO{background:#00c853;color:#04210f}#goCard.CAUTION,#mapBtns #goPill.CAUTION{background:#ffd600;color:#2b2300}#goCard.NOGO,#mapBtns #goPill.NOGO{background:#d50032;color:#fff}
+#sigLine{flex:1 1 100%;display:flex;align-items:center;gap:6px 12px;font-size:14px;font-weight:600;color:#ffd66b}#sigLine span{flex:1 1 200px}#sigLine .btn{min-height:44px;font-size:15px;font-weight:800;border-color:#fbbf24}
 #liveEta{flex:1 1 100%;display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap;text-align:left;font:inherit;color:var(--ink);background:#0f3a2a;border:2px solid #4ade80;border-radius:10px;padding:6px 12px;cursor:pointer}
 #liveEta b{font-size:26px;line-height:1.1}#liveEta small{font-size:12px;font-weight:700;color:#b9e6cb}#liveEta.off{background:var(--panel2);border-color:var(--line)}#liveEta.off b{font-size:17px}
 .hlabel .eta2{color:#4ade80}
@@ -140,7 +141,7 @@ body.full #mapBtns{display:flex}body.full.info #mapBtns{bottom:92px}
 .hlabel.old{color:#ffd27a;border-color:#ffb14a}
 @keyframes redflash{0%,100%{background:#ff1744;color:#fff}50%{background:#5a0010;color:#ffb3bd}}
 @keyframes redfill{0%,100%{fill:#ff1744;stroke:#fff}50%{fill:#5a0010;stroke:#ff1744}}
-#onbDlg{display:none;position:fixed;inset:0;z-index:2100;background:#000a;padding:10px;overflow:auto}#onbDlg.open{display:block}#onbDlg .card{max-width:560px;margin:0 auto!important}
+#sigDlg{display:none;position:fixed;inset:0;z-index:2200;background:#000a;padding:10px;overflow:auto}#sigDlg.open{display:block}#sigDlg .card{max-width:560px;margin:0 auto!important}#onbDlg{display:none;position:fixed;inset:0;z-index:2100;background:#000a;padding:10px;overflow:auto}#onbDlg.open{display:block}#onbDlg .card{max-width:560px;margin:0 auto!important}
 #onbBar{position:relative;padding-right:92px!important;display:none;align-items:center;gap:4px 14px;flex-wrap:wrap;background:#0f3a2a;border:2px solid #4ade80;border-radius:12px;margin:6px 8px;padding:6px 12px}#onbBar.on{display:flex}#onbBar.up{background:#7a4a00;border-color:#fbbf24}#onbBar.down{background:#123a5c;border-color:#7cc4ff}#onbBar.bad{background:#5b1420;border-color:#ff6b81}
 #onbBar b{font-size:26px;line-height:1.1}#onbBar .tr{font-size:17px;font-weight:800}#onbBar small{flex:1 1 100%;font-size:12px;color:#d5e6f3}#onbBar .btn{position:absolute;right:10px;top:10px;min-height:48px;min-width:68px}
 body.full #onbBar.on{position:fixed;top:62px;left:8px;right:8px;margin:0;z-index:1270}body.full.onb.info #tripBar{top:160px!important;right:8px!important;max-height:calc(100vh - 420px);overflow:auto}
@@ -227,9 +228,16 @@ body.full #trkBar{position:static;flex:1 1 100%;margin:0;max-width:none}
  <label class="row" style="margin:6px 0"><input type="checkbox" id="nmBases"> Trauma Star North and South bases</label>
  <label class="row" style="margin:6px 0"><input type="checkbox" id="nmReasons"> Why an area is restricted (TFRs and military areas)</label>
 </div></div>
+<div id="sigDlg" class="dlg"><div class="card" style="margin:0"><h2>Why no signal? <span class="sp"></span><button class="btn" id="sigClose" style="font-size:16px;padding:8px 14px">Close</button></h2>
+ <div style="font-size:15px;line-height:1.45">Public tracking relies on volunteer ground receivers. They usually hear our helicopters from about Key Largo north to Miami, and rarely in the Middle and Lower Keys, because we fly too low for them. No signal does not mean the helicopter is on the ground.</div>
+ <div style="font-size:15px;line-height:1.45;margin-top:8px"><b>To follow a helicopter in the Keys:</b> someone on that aircraft opens this app, taps On board, picks the helicopter, and keeps the app on the screen for the whole flight.</div>
+ <div id="sigOk" style="font-size:15px;margin-top:8px;font-weight:700">This device has the crew code, so it will show phone positions.</div>
+ <div id="sigCode"><label for="sigIn" style="display:block;margin-top:10px;font-weight:700">Crew code, to see phone positions on this device</label><div class="row" style="flex-wrap:nowrap"><input id="sigIn" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" class="fltIn"><button class="btn" id="sigGo" style="min-height:48px;font-size:17px;font-weight:800">Save</button></div></div><div id="sigMsg" role="status" style="min-height:20px;font-weight:700"></div>
+ <div id="sigList" style="font-size:15px;margin-top:8px"></div>
+ <div class="big" style="margin-top:8px"><button class="btn" id="sigOnb">I am on the helicopter now</button></div></div></div>
 <div id="onbDlg" class="dlg"><div class="card" style="margin:0"><h2>On board <span class="sp"></span><button class="btn" id="onbClose" style="font-size:16px;padding:8px 14px">Close</button></h2>
  <div style="font-size:15px;line-height:1.45">Uses this phone's GPS for the helicopter's position and altitude. Altitude on this phone works with no signal, as long as the app was opened before liftoff and stays on the screen.</div>
- <h3 style="font-size:14px;margin:10px 0 0">Which helicopter are you on?</h3><div id="onbTails" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"></div><div id="onbShare" style="font-size:14px;font-weight:700"></div>
+ <h3 style="font-size:14px;margin:10px 0 0">Which helicopter are you on?</h3><div id="onbTails" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"></div><div id="onbShare" style="font-size:15px;font-weight:700"></div><div id="onbCode" class="row" style="flex-wrap:nowrap"><input id="onbIn" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Crew code" aria-label="Crew code" class="fltIn"><button class="btn" id="onbGo" style="min-height:48px;font-size:17px;font-weight:800">Save</button></div><div id="onbMsg" role="status" style="font-weight:700"></div>
  <div class="mut" style="font-size:12px;margin-top:8px">Location is used only from Start until you tap Stop. It also stops by itself 10 minutes after landing at a base, or after 2 hours without flying. No name is saved. GPS altitude is an estimate: the cockpit altimeter is the one that counts. Follow your operator's rules for phones in flight.</div></div></div>
 <div id="altPane" role="region" aria-label="Altitude"><h2>Altitude <span class="sp"></span><button class="btn" id="altCsv">Download CSV</button><button class="btn" id="altClose">Close</button></h2>
  <select id="altSel" aria-label="Flight"></select><div id="altNow"></div><svg id="altSvg" role="img" aria-label="Altitude over time"></svg><div id="altTip"></div><ul id="altList"></ul>
@@ -278,7 +286,7 @@ body.full #trkBar{position:static;flex:1 1 100%;margin:0;max-width:none}
 </div>
 <div id="olFull"><div class="row" style="position:sticky;top:0;background:var(--bg);padding:6px 0 10px;z-index:2"><h2 style="margin:0;font-size:22px">3-day weather outlook</h2><span class="sp"></span><button class="btn on" id="olFullClose" style="font-size:20px;font-weight:800;padding:12px 22px;min-height:50px">Close</button></div><div id="olFullTrip" style="font-size:18px;font-weight:800;margin-bottom:8px"></div><div id="olFullBody"></div></div>
 <div id="mtFull" role="dialog" aria-label="METARs"><div class="row mtHead"><h2 style="margin:0;font-size:22px">METARs</h2><span id="mtWhen" class="mut" style="font-size:14px"></span><span class="sp"></span><button class="btn" id="mtRef" style="font-size:18px;padding:12px 18px;min-height:50px">Refresh</button><button class="btn on" id="mtClose" style="font-size:20px;font-weight:800;padding:12px 22px;min-height:50px">Close</button></div><div id="mtTabs" role="group" aria-label="Choose an airport"></div><div id="mtMsg" role="status"></div><div id="mtBody"></div><div class="mut" style="font-size:14px;margin:12px 0">Reports come from the National Weather Service (aviationweather.gov) and are checked every 5 minutes. Visibility is in statute miles (SM). The coded report is the official one. The plain-word lines are a reading aid and may not cover every code.</div></div>
-<section id="tripBar"><button id="goCard" type="button" title="Tap for the reasons"></button><label>TAKEOFF<select id="tpFrom"></select></label><span class="arw">&#10132;</span><label>LANDING<select id="tpTo"></select></label><button class="btn" id="tpGo">Direct route</button><button class="btn" id="tpChain">Island chain</button><button class="btn" id="tpNext" title="Start the next leg from the place you just landed">Next leg</button><div id="tripStats"></div><button id="liveEta" type="button" title="Tap to choose which helicopter"></button></section>
+<section id="tripBar"><button id="goCard" type="button" title="Tap for the reasons"></button><label>TAKEOFF<select id="tpFrom"></select></label><span class="arw">&#10132;</span><label>LANDING<select id="tpTo"></select></label><button class="btn" id="tpGo">Direct route</button><button class="btn" id="tpChain">Island chain</button><button class="btn" id="tpNext" title="Start the next leg from the place you just landed">Next leg</button><div id="tripStats"></div><button id="liveEta" type="button" title="Tap to choose which helicopter"></button><div id="sigLine" role="status" style="display:none"></div></section>
 <section id="msnStrip"><div id="msnRibbon" title="Tap to open or close the details"></div><div id="msnPanel"><div class="card" id="msnCard" style="margin:0">
  <h2>Mission board <span class="mut" style="font-weight:400;font-size:12px">launch, time at hospital, landing, cruise altitude</span><span class="sp"></span><button class="btn" id="msnTog">Hide</button></h2>
  <div id="msnBody"><div id="msnClk"></div><div id="msnActive"></div><div id="msnLog" style="font-size:12px;margin-top:6px"></div><div style="margin-top:8px"><b>Event log</b> <span class="mut" style="font-size:12px">takeoffs, landings, signal lost, transponder on</span></div><div id="evLog" style="font-size:13px;margin-top:4px;max-height:210px;overflow:auto"></div>
@@ -300,7 +308,7 @@ body.full #trkBar{position:static;flex:1 1 100%;margin:0;max-width:none}
 
 
 
-   <div class="card" id="watchCard"><h2>Traffic near our helicopters</h2><div id="watchOut" class="mut">No helicopter airborne.</div></div>
+   <div class="card" id="watchCard"><h2>Traffic near our helicopters</h2><div id="watchOut" class="mut">Waiting for a signal.</div></div>
    <div class="card" id="mdfrCard"><h2>Miami-Dade Air Rescue</h2><div id="mdfrOut" class="mut">Checking</div></div>
    <div class="card" id="sceneCard" style="display:none"><h2>Scene point</h2><div id="sceneInfo"></div></div>
    <div class="card" id="wx"><h2>Airport weather</h2><div id="minsBox"></div><div id="metars" class="mut">Loading</div></div>
@@ -591,7 +599,7 @@ function drawSources() {
   if (!quiet && Object.keys(srcHealth).length) { b.style.display = 'block'; b.textContent = 'NO DATA: cannot reach any position source. Positions on screen are old. ' + Object.keys(srcHealth).map(n => n + ': ' + (srcHealth[n].err || 'error')).join(' | '); } else b.style.display = 'none';
 }
 function status(a, now) {
-  if (!a.fix) return { k: 'none', label: 'NO ADS-B', age: null };
+  if (!a.fix) return { k: 'none', label: 'NO SIGNAL', age: null };
   const age = (now - a.fix.t) / 1000;
   const gone = age > CONFIG.lostSec ? 'lost' : age > CONFIG.staleSec ? 'stale' : '';
   if (gone) { const w = likelyLanded(a, now); return { k: gone, age, likely: w, label: a.down ? 'ON GROUND, last heard ' + fmtAge(age) + ' ago' : w ? 'LIKELY LANDED, not confirmed' : 'NO SIGNAL ' + fmtAge(age) }; }
@@ -623,7 +631,7 @@ function render() {
     settleDown(AC[f.tail], now);
     const a = AC[f.tail], st = status(a, now), el = $('c-' + f.tail), fx = a.fix;
     let h = '<h2><span class="dot" style="background:' + f.color + ';width:12px;height:12px"></span>' + esc(f.name) + ' <span class="mut">' + f.tail + '</span><span class="sp"></span><span class="chip ' + st.k + '">' + st.label + '</span></h2>';
-    if (!fx) h += '<div class="mut">No position received. The transponder may be off, or the aircraft is out of receiver range.</div>';
+    if (!fx) h += '<div class="mut">No position received. It can still be flying. Tap Why under the live ETA.</div>';
     else {
       h += '<div class="grid"><div><b>' + (fx.alt == null ? '--' : (fx.ground ? 'GND' : Math.round(fx.alt))) + '</b><span>alt ft</span></div><div><b>' + (fx.gs == null ? '--' : Math.round(fx.gs)) + '</b><span>speed kt</span></div><div><b>' + (fx.trk == null ? '--' : String(Math.round(fx.trk)).padStart(3, '0')) + '</b><span>track</span></div><div><b>' + (st.age == null ? '--' : fmtAge(st.age)) + '</b><span>age</span></div></div>';
       const tw = typeof etaNow !== 'undefined' && etaNow && etaNow.f === f ? dests.find(d => d.n === etaNow.B.n) : null, cur = a.target || (tw ? tw.id : '') || (dests.length ? nearest(a, dests, now) : ''), dest = dests.find(d => d.id === cur) || dests[0];
@@ -678,7 +686,7 @@ function drawWatch() {
   const rel = x => x.dv == null ? 'altitude not reported' : Math.abs(x.dv) < 100 ? 'same altitude' : Math.round(Math.abs(x.dv) / 100) * 100 + ' ft ' + (x.dv > 0 ? 'above' : 'below');
   const say = x => x.conv ? (x.t < .2 ? 'close now' : 'closest in ' + (x.t < 1 ? 'under 1 min' : Math.round(x.t) + ' min') + ', about ' + (x.cpa * SMI).toFixed(1) + ' mi apart') : 'flying the same way';
   const show = w.out.slice(0, 6);
-  $('watchOut').innerHTML = (show.map(x => '<div class="w' + (x.red ? ' red' : '') + '" data-ll="' + x.ll.join() + '"><b>' + esc(x.f.short) + ' and ' + esc(x.id) + '</b>' + (x.type && x.type !== 'ours' ? ' <span class="mut">' + esc(x.type) + '</span>' : '') + '<br>' + (x.conv ? '<b style="color:' + (x.red ? '#ff6b81' : '#fbbf24') + '">CONVERGING</b> ' : '<b>SAME DIRECTION</b> ') + esc(say(x)) + '<br><span class="mut">' + (x.d * SMI).toFixed(1) + ' mi ' + compass(x.b) + ', ' + rel(x) + '</span></div>').join('') || (w.up.length ? (w.gaps.length < w.up.length ? 'No broadcasting traffic on a similar or converging path.' : '') : 'No helicopter airborne.')) +
+  $('watchOut').innerHTML = (show.map(x => '<div class="w' + (x.red ? ' red' : '') + '" data-ll="' + x.ll.join() + '"><b>' + esc(x.f.short) + ' and ' + esc(x.id) + '</b>' + (x.type && x.type !== 'ours' ? ' <span class="mut">' + esc(x.type) + '</span>' : '') + '<br>' + (x.conv ? '<b style="color:' + (x.red ? '#ff6b81' : '#fbbf24') + '">CONVERGING</b> ' : '<b>SAME DIRECTION</b> ') + esc(say(x)) + '<br><span class="mut">' + (x.d * SMI).toFixed(1) + ' mi ' + compass(x.b) + ', ' + rel(x) + '</span></div>').join('') || (w.up.length ? (w.gaps.length < w.up.length ? 'No broadcasting traffic on a similar or converging path.' : '') : esc(noneMsg(now)) + '.')) +
     w.gaps.map(g => '<div style="color:#ffb14a">Not checked. ' + esc(g) + '</div>').join('') + '<div class="mut" style="font-size:11px;margin-top:4px">Awareness only, not collision avoidance. Positions are seconds old, and aircraft without ADS-B are not shown.</div>';
   show.forEach(x => { const col = x.red ? '#ff3b57' : '#fbbf24';
     L.polyline([x.own, x.ll], { color: col, weight: x.red ? 3 : 2, dashArray: x.conv ? null : '4 6', interactive: false }).addTo(layWatch);
@@ -1193,12 +1201,14 @@ function drawGo() {
 }
 $('goCard').onclick = () => { goOpen = !goOpen; drawGo(); };
 /* ---- live ETA: the chosen helicopter to the LANDING point in the trip bar ---- */
+/* never say nobody is flying unless every helicopter was last heard on the ground: no signal is not the same as not flying */
+const noneMsg = now => FLEET.every(f => AC[f.tail].fix && AC[f.tail].down) ? 'No helicopter airborne' : 'No signal from our helicopters';
 let etaPick = (function () { try { return localStorage.getItem('opsmapEtaAc') || ''; } catch (e) { return ''; } })(), etaNow = null;
 function liveEta(now) {
   const B = tripAB()[1]; if (!B) return null;
   const isAir = f => status(AC[f.tail], now).k === 'air', up = FLEET.filter(isAir);
   let f = FLEET.find(x => x.tail === etaPick);
-  if (!f) { if (!up.length) return { B, msg: 'No helicopter airborne' }; const to = up.filter(x => offTrack(x, B, now) <= 60); if (up.length === 1) f = up[0]; else if (to.length === 1) f = to[0]; else return { B, msg: up.length + ' airborne: tap to choose one' }; }
+  if (!f) { if (!up.length) return { B, msg: noneMsg(now) }; const to = up.filter(x => offTrack(x, B, now) <= 60); if (up.length === 1) f = up[0]; else if (to.length === 1) f = to[0]; else return { B, msg: up.length + ' airborne: tap to choose one' }; }
   const a = AC[f.tail], st = status(a, now), ll = curPos(a, now); if (!ll) return { f, B, msg: 'no position yet' };
   const d = dist(ll, B.ll), gs = a.fix.gs;
   if (st.k === 'gnd') return { f, B, d, msg: d <= 1.5 ? 'landed' : 'on the ground, ' + (d * SMI).toFixed(0) + ' mi away' };
@@ -1215,6 +1225,24 @@ function drawEta() {
   el.classList.toggle('off', e.min == null);
   el.innerHTML = who + (e.min == null ? '<b>' + esc(e.msg) + '</b>' : '<b>' + hmin(e.min) + '</b><b>' + hm(now + e.min * 60000) + '</b><small>' + (e.d * SMI).toFixed(0) + ' mi at ' + Math.round(e.gs) + ' kt, straight line</small>') + '<small style="margin-left:auto">' + (etaPick ? 'tap to change' : 'auto, tap to change') + '</small>';
 }
+/* ---- why there is no signal, in one line and one window ---- */
+function drawSig(now) {
+  const el = $('sigLine'), live = FLEET.some(f => { const k = status(AC[f.tail], now).k; return k === 'air' || k === 'gnd'; }), code = !!tdCode(), t = live && code ? '' : !code ? 'Crew phone positions are off on this device. Enter the crew code to see them.' : 'Public tracking usually loses us south of Key Largo. A phone in On board fills that in.';
+  const h = t ? '<span>' + t + '</span><button class="btn" id="sigWhy">' + (code ? 'Why?' : 'Enter code') + '</button>' : ''; if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; if (h) $('sigWhy').onclick = sigOpen; } el.style.display = h ? '' : 'none';
+  if ($('sigDlg').classList.contains('open')) sigDraw(now);
+}
+function sigDraw(now) {
+  $('sigList').innerHTML = FLEET.map(f => { const a = AC[f.tail], st = status(a, now), x = a.fix, near = x ? trkNear([x.lat, x.lon]) : ''; return '<div style="padding:8px 0;border-top:1px solid var(--line)"><b>' + esc(f.name) + '</b> <span class="mut">' + f.tail + '</span><br>' + (x ? 'Last heard ' + (st.age < 60 ? 'just now' : fmtAge(st.age) + ' ago') + (near ? ', ' + esc(near) : '') + ', from ' + (x.phone ? 'a crew phone' : 'public tracking') : 'Not heard on this device in the last 3 days') + '</div>'; }).join('');
+  $('sigCode').style.display = tdCode() ? 'none' : ''; $('sigOk').style.display = tdCode() ? '' : 'none';
+}
+function sigOpen() { $('sigMsg').textContent = ''; $('sigDlg').classList.add('open'); sigDraw(Date.now()); }
+/* checks a typed crew code and saves it on this device: ok, wrong, or no connection */
+async function codeTry(v) {
+  const c = v.trim().toLowerCase().replace(/\s+/g, ''); if (!c) return 'Type the crew code.'; const old = tdCode(); try { localStorage.setItem('opsmapTdCode', c); } catch (e) { return 'This browser would not save the code.'; }
+  try { await posCall({ action: 'list', since: posSince || undefined }); posNext = 0; posLoad(); onbFlush(); return ''; } catch (e) { try { if (old) localStorage.setItem('opsmapTdCode', old); else localStorage.removeItem('opsmapTdCode'); } catch (x) {} return e.st === 401 ? 'That code did not work.' : 'No connection. Try again.'; }
+}
+function codeBox(inp, btn, msg, done) { const go = async () => { $(msg).textContent = 'Checking'; $(btn).disabled = true; const m = await codeTry($(inp).value); $(btn).disabled = false; $(msg).textContent = m || 'Code saved. Phone positions are on.'; if (!m) { $(inp).value = ''; done(); } }; $(btn).onclick = go; $(inp).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; }
+setTimeout(() => { drawSig(Date.now()); setInterval(() => drawSig(Date.now()), 1000); $('sigClose').onclick = () => $('sigDlg').classList.remove('open'); $('sigOnb').onclick = () => { $('sigDlg').classList.remove('open'); if (!onb) onbOpen(); }; codeBox('sigIn', 'sigGo', 'sigMsg', () => drawSig(Date.now())); codeBox('onbIn', 'onbGo', 'onbMsg', onbShareText); }, 0);
 $('liveEta').onclick = () => { const o = [''].concat(FLEET.map(f => f.tail)); etaPick = o[(o.indexOf(etaPick) + 1) % o.length]; try { localStorage.setItem('opsmapEtaAc', etaPick); } catch (e) {} drawEta(); };
 let tripSel = (function () { try { return JSON.parse(localStorage.getItem('opsmapTrip') || '{}') || {}; } catch (e) { return {}; } })();
 function saveTrip() { const t = id => { const e = $(id), o = e.options[e.selectedIndex]; return o ? o.textContent : ''; }; tripSel = { from: t('tpFrom'), to: t('tpTo') }; try { localStorage.setItem('opsmapTrip', JSON.stringify(tripSel)); } catch (e) {} }
@@ -1622,7 +1650,7 @@ function drawMissions() {
   const ms = window._metars || [], ng = ms.filter(m => wxNoGo(m)), ct = ms.filter(m => !wxNoGo(m) && cautionOf(m));
   if (ms.length) bits.push(ng.length ? '<span class="chip" style="background:#7a1020;border-color:#ff6b81">NO GO ' + esc(ng.map(m => m.icaoId + (m.obsTime ? ' ' + hhmm(m.obsTime) : '') + (isOld(m) ? ' OLD' : '')).join(', ')) + '</span>' : ct.length ? '<span class="chip" style="background:#6b5300;border-color:#fbbf24">CAUTION ' + esc(ct.map(m => m.icaoId).join(' ')) + '</span>' : '<span class="chip" style="border-color:#4ade80;color:#4ade80">Airport weather good</span>');
   const wl = (window._watch || { out: [] }).out, wr = wl.filter(x => x.red).length; if (wl.length) bits.unshift('<span class="chip" style="background:' + (wr ? '#7a1020;border-color:#ff6b81' : '#6b5300;border-color:#fbbf24') + '">Traffic: ' + esc(wl[0].f.short + ' and ' + wl[0].id) + ' ' + (wl[0].d * SMI).toFixed(1) + ' mi' + (wl.length > 1 ? ' +' + (wl.length - 1) : '') + '</span>');
-  $('msnRibbon').innerHTML = (bits.join('') || '<span class="mut">No aircraft active</span>') + '<span class="chip detbtn">' + ($('msnPanel').classList.contains('open') ? 'CLOSE &#9652;' : 'DETAILS &#9662;') + '</span>';
+  $('msnRibbon').innerHTML = (bits.join('') || '<span class="mut">No helicopter signal</span>') + '<span class="chip detbtn">' + ($('msnPanel').classList.contains('open') ? 'CLOSE &#9652;' : 'DETAILS &#9662;') + '</span>';
   $('evLog').innerHTML = evLog.slice(0, 40).map(e => '<div style="border-left:5px solid ' + (EV_COL[e.type] || '#888') + ';padding:2px 8px;margin-bottom:3px;background:var(--panel2);border-radius:6px"><b style="color:' + (EV_COL[e.type] || '#ccc') + '">' + esc(e.type) + '</b> ' + esc(e.name) + ' <span class="mut">' + clk(e.t) + '</span><br>' + esc(e.place || '') + (e.alt !== '' && e.alt != null ? ' &middot; ' + Number(e.alt).toLocaleString() + ' ft' : '') + (e.gs !== '' && e.gs != null ? ' &middot; ' + e.gs + ' kt' : '') + (e.note ? ' <span class="mut">(' + esc(e.note) + ')</span>' : '') + '</div>').join('') || '<div class="mut">No events yet. They are logged while this page is open.</div>';
   const startDay = new Date(); startDay.setHours(0, 0, 0, 0); const today = msnLog.filter(m => m.land >= startDay.getTime());
   $('msnLog').innerHTML = '<div><b>Today:</b> ' + today.length + ' mission' + (today.length === 1 ? '' : 's') + ' completed</div>' + msnLog.slice(0, 8).map(m => '<div style="margin-top:3px"><b>' + esc(m.name) + '</b> launched ' + clk(m.launch) + ' from ' + esc(m.launchFrom || '?') + ((m.stops || []).some(x => x.kind === 'pickup') ? ', picked up at ' + esc(m.stops.filter(x => x.kind === 'pickup').map(x => x.place + ' ' + dur(x.end - x.start)).join('; ')) : '') + (m.hospital ? ', at <b>' + esc(m.hospital) + '</b> ' + dur(m.hospMs) : '') + ', landed ' + hm(m.land) + ' at ' + esc(m.landAt) + ', total <b>' + dur(m.land - m.launch) + '</b>' + (m.cruise ? ', cruise ' + m.cruise.toLocaleString() + ' ft' : '') + (m.approx ? ' <span class="mut">(start approximate)</span>' : '') + '</div>').join('');
@@ -1749,7 +1777,7 @@ async function tdLoad() {
 function tdOpen() { tdPick = {}; tdTail = ''; $('tdOca').value = ''; tdSay(''); $('tdDlg').classList.add('open'); tdForm(); if (tdCode()) tdFlush().catch(() => {}).then(tdLoad); }
 /* ---- On board: this phone's GPS becomes the helicopter's position. Shown on this phone with no signal; sent to the shared map when there is a connection and a crew code ---- */
 const POS_URL = 'https://rlsbxdksztwezncpbdgu.supabase.co/functions/v1/crewpos';
-let onb = ld('opsmapOnb', null), onbW = null, onbQ = ld('opsmapOnbQ', []), onbLast = null, onbErr = '', onbBusy = false, onbSent = 0, onbPosted = 0, posSince = 0, posNext = 0, posBusy = false;
+let onbGap = '', onbHid = 0, onb = ld('opsmapOnb', null), onbW = null, onbQ = ld('opsmapOnbQ', []), onbLast = null, onbErr = '', onbBusy = false, onbSent = 0, onbPosted = 0, posSince = 0, posNext = 0, posBusy = false;
 async function posCall(o) { const r = await Promise.race([fetch(POS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ code: tdCode() }, o)) }), new Promise((_, n) => setTimeout(() => n(new Error('timed out')), 12000))]); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { st: r.status }); return r.json(); }
 function phoneFix(tail, q) { const h = phonePts[tail] = phonePts[tail] || [], l = h[h.length - 1]; if (!l || q[0] > l[0]) h.push(q); if (h.length > 2500) h.shift(); }
 const asFix = (tail, q) => ({ tail, t: q[0], lat: q[1], lon: q[2], alt: q[3], gs: q[4], trk: q[5], ground: false, sq: '', vr: null, src: 'Crew phone GPS', phone: true });
@@ -1766,7 +1794,8 @@ function onbWatch() {
   onbW = navigator.geolocation.watchPosition(onbPos, e => { if (e.code === 1) { onbStop(); toast('Location is turned off for this app. Turn it on in the phone settings, then try again.', true); } else onbErr = 'Waiting for GPS'; }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
 }
 function onbStart(tail) { if (!navigator.geolocation) { toast('This device has no GPS', true); return; } onb = { tail, start: Date.now(), flew: 0 }; onbLast = null; sv('opsmapOnb', onb); $('onbDlg').classList.remove('open'); document.body.classList.add('onb'); stayAwake(); onbWatch(); drawOnb(); }
-function onbStop(why) { if (onbW != null) navigator.geolocation.clearWatch(onbW); onbW = null; onb = null; sv('opsmapOnb', null); document.body.classList.remove('onb'); drawOnb(); if (why) toast(why, false); onbFlush(); }
+document.addEventListener('visibilitychange', () => { if (!onb) return; if (document.hidden) { onbHid = Date.now(); return; } const m = onbHid ? (Date.now() - onbHid) / 1000 : 0; onbHid = 0; onbWatch(); if (m > 20) { onbGap = 'Tracking paused for ' + fmtAge(m) + ' because this app was not on the screen.'; toast(onbGap, true); } });
+function onbStop(why) { onbGap = ''; if (onbW != null) navigator.geolocation.clearWatch(onbW); onbW = null; onb = null; sv('opsmapOnb', null); document.body.classList.remove('onb'); drawOnb(); if (why) toast(why, false); onbFlush(); }
 async function onbFlush() {
   if (onbBusy || !onbQ.length || !tdCode()) return; onbBusy = true;
   try { while (onbQ.length) { const tail = onbQ[0][0], b = onbQ.filter(x => x[0] === tail).slice(0, 300); await posCall({ action: 'send', tail, pts: b.map(x => x.slice(1)) }); onbQ = onbQ.filter(x => b.indexOf(x) < 0); onbPosted = Date.now(); } } catch (e) {}
@@ -1783,9 +1812,9 @@ function drawOnb() {
   const bk = z && h.find(q => q[0] >= z[0] - 20000), rate = z && bk && z[0] - bk[0] > 5000 ? (z[3] - bk[3]) / ((z[0] - bk[0]) / 60000) : 0, dir = bad ? 0 : rate > 250 ? 1 : rate < -250 ? -1 : 0;
   let base = null; if (dir) { base = z[3]; for (let i = h.length - 1; i >= 0; i--) { const e = h.find(q => q[0] >= h[i][0] - 20000); if (dir > 0 ? h[i][3] < base : h[i][3] > base) base = h[i][3]; if (h[i][0] - e[0] > 10000 && dir * (h[i][3] - e[3]) < 60 && z[0] - h[i][0] > 20000) break; } /* back to where it was last level */ }
   el.className = 'on' + (bad ? ' bad' : dir > 0 ? ' up' : dir < 0 ? ' down' : '');
-  const sent = !tdCode() ? 'Only on this phone. To share it, enter the crew code under Turn down flight.' : !onbQ.length || now - onbPosted < 25000 ? 'Sharing with the crew map' : 'No connection. Will send when the signal returns.';
-  const html = '<span class="tr">' + esc(f.name) + '</span><b>' + (z ? z[3].toLocaleString() + ' ft' : onbLast ? 'no altitude' : '--') + '</b><span class="tr">' + (bad ? esc(onbErr || 'GPS lost ' + fmtAge(age) + ' ago') : !z ? '' : dir ? (dir > 0 ? '&#9650; CLIMBING ' : '&#9660; DESCENDING ') + (Math.round(Math.abs(rate) / 50) * 50).toLocaleString() + ' ft/min, ' + (dir > 0 ? 'up ' : 'down ') + ft(Math.abs(z[3] - base)) : 'level') + '</span><button class="btn" id="onbEnd">Stop</button><small>Phone GPS. ' + esc(sent) + '</small>';
-  if (el.dataset.h !== html || !el.firstChild) { el.dataset.h = html; el.innerHTML = html; $('onbEnd').onclick = () => onbStop('On board stopped'); }
+  const sent = !tdCode() ? 'NOT SHARED: nobody else can see this helicopter. Enter the crew code.' : !onbQ.length || now - onbPosted < 25000 ? 'Sharing with the crew map' : 'No connection. Will send when the signal returns.';
+  const html = '<span class="tr">' + esc(f.name) + '</span><b>' + (z ? z[3].toLocaleString() + ' ft' : onbLast ? 'no altitude' : '--') + '</b><span class="tr">' + (bad ? esc(onbErr || 'GPS lost ' + fmtAge(age) + ' ago') : !z ? '' : dir ? (dir > 0 ? '&#9650; CLIMBING ' : '&#9660; DESCENDING ') + (Math.round(Math.abs(rate) / 50) * 50).toLocaleString() + ' ft/min, ' + (dir > 0 ? 'up ' : 'down ') + ft(Math.abs(z[3] - base)) : 'level') + '</span><button class="btn" id="onbEnd">Stop</button><small>Phone GPS. ' + esc(sent) + (onbGap ? ' ' + esc(onbGap) : '') + '</small>' + (tdCode() ? '' : '<button class="btn" id="onbCd" style="position:static;min-height:44px">Enter crew code</button>');
+  if (el.dataset.h !== html || !el.firstChild) { el.dataset.h = html; el.innerHTML = html; $('onbEnd').onclick = () => onbStop('On board stopped'); if ($('onbCd')) $('onbCd').onclick = sigOpen; }
 }
 function onbTick() {
   if (onb) {
@@ -1795,7 +1824,8 @@ function onbTick() {
   if (onb && now10++ % 10 === 0) { sv('opsmapOnb', onb); sv('opsmapOnbQ', onbQ); } drawOnb();
 }
 let now10 = 0;
-function onbOpen() { if (onb) { onbStop('On board stopped'); return; } $('onbTails').innerHTML = FLEET.map(f => '<button class="btn" style="flex:1 1 130px;min-height:52px;font-size:17px;font-weight:800" data-o="' + f.tail + '">Start on ' + esc(f.name) + '<br><small>' + f.tail + '</small></button>').join(''); $('onbTails').querySelectorAll('button').forEach(b => b.onclick = () => onbStart(b.dataset.o)); $('onbShare').textContent = tdCode() ? 'Everyone with the crew code will see this position while the phone has a connection.' : 'This will stay on this phone only, because no crew code is saved here.'; $('onbDlg').classList.add('open'); }
+function onbOpen() { if (onb) { onbStop('On board stopped'); return; } $('onbTails').innerHTML = FLEET.map(f => '<button class="btn" style="flex:1 1 130px;min-height:52px;font-size:17px;font-weight:800" data-o="' + f.tail + '">Start on ' + esc(f.name) + '<br><small>' + f.tail + '</small></button>').join(''); $('onbTails').querySelectorAll('button').forEach(b => b.onclick = () => onbStart(b.dataset.o)); $('onbMsg').textContent = ''; onbShareText(); $('onbDlg').classList.add('open'); }
+function onbShareText() { const k = !!tdCode(); $('onbShare').textContent = k ? 'Everyone with the crew code will see this position while the phone has a connection.' : 'Nobody else will see this helicopter until you enter the crew code here.'; $('onbShare').style.color = k ? '' : '#fbbf24'; $('onbCode').style.display = k ? 'none' : ''; }
 $('onbBtn').onclick = onbOpen; $('onbBtn2').onclick = onbOpen; $('onbClose').onclick = () => $('onbDlg').classList.remove('open');
 if (onb && Date.now() - Math.max(onb.start, onb.flew || 0) < 7200000) { document.body.classList.add('onb'); onbWatch(); } else onb = null;
 setInterval(onbTick, 1000); setInterval(onbFlush, 10000); setInterval(posLoad, 2000);
@@ -1834,7 +1864,7 @@ function trkInfo(id, now) {   // where it is and what to say about it
   const k = id.slice(0, 1), v = id.slice(2), n0 = (ft0, kt) => (ft0 == null ? 'altitude unknown' : Math.round(ft0).toLocaleString() + ' ft') + (kt != null ? ', ' + Math.round(kt * SMI) + ' mph (' + Math.round(kt) + ' kt)' : '');
   if (k === 'F') {
     const f = FLEET.find(x => x.tail === v), a = AC[v], st = status(a, now), x = a.fix, o = { name: f.name, tail: v, color: f.color, m: marks[v] };
-    if (!x) return Object.assign(o, { line: 'No position yet', bad: true });
+    if (!x) return Object.assign(o, { line: 'No signal yet', bad: true });
     const eta = etaNow && etaNow.f === f && etaNow.min != null && st.k === 'air' ? ', ETA ' + hmin(etaNow.min) : '';
     return Object.assign(o, { ll: curPos(a, now), bad: st.k === 'lost' || st.k === 'stale', line: st.label + (a.down ? '' : ', ' + n0(x.alt, x.gs)) + eta });
   }
