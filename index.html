@@ -598,6 +598,9 @@ function drawSources() {
   const quiet = anyOk || (Date.now() - (window._lastOk || window._firstBad || Date.now())) < 45000;
   if (!quiet && Object.keys(srcHealth).length) { b.style.display = 'block'; b.textContent = 'NO DATA: cannot reach any position source. Positions on screen are old. ' + Object.keys(srcHealth).map(n => n + ': ' + (srcHealth[n].err || 'error')).join(' | '); } else b.style.display = 'none';
 }
+/* after 30 minutes with no signal the helicopter comes off the map: it may have left, so an icon there would be a guess. The list still says when and where it was last heard. */
+const HIDE_MS = 1800000, tooOld = (a, now) => !a.fix || now - a.fix.t > HIDE_MS;
+function clearFix(tail) { const a = AC[tail]; Object.assign(a, { fix: null, src: '', trail: [], down: false, downAlt: null, downAt: 0, downSeen: false, liftAlt: null, slow0: 0, alts: [] }); trails[tail].setLatLngs([]); saveFixes(); render(); }
 function status(a, now) {
   if (!a.fix) return { k: 'none', label: 'NO SIGNAL', age: null };
   const age = (now - a.fix.t) / 1000;
@@ -641,7 +644,7 @@ function render() {
       h += '<div class="mut">source ' + esc(a.src) + (fx.sq ? ' &middot; squawk ' + esc(fx.sq) : '') + '</div>';
     }
     el.innerHTML = h;
-    const m = marks[f.tail], ll = curPos(a, now);
+    const m = marks[f.tail], ll = tooOld(a, now) ? null : curPos(a, now); [m, trails[f.tail]].forEach(x => { if (ll && !map.hasLayer(x)) x.addTo(map); else if (!ll && map.hasLayer(x)) map.removeLayer(x); });
     if (ll) { m.setLatLng(ll); m.setOpacity(st.k === 'lost' ? .6 : st.k === 'stale' ? .75 : 1); const hr = m.getElement(); if (hr) { const hw = hr.querySelector('.hw'); if (hw) hw.classList.toggle('still', a.down || !!st.likely || st.k === 'lost');   /* rotor turns only while flying */ const r = hr.querySelector('.hrot'); if (r) r.style.transform = 'rotate(' + (fx.trk || 0) + 'deg)'; const lb = hr.querySelector('.hlabel'), tx = f.short + (st.k === 'lost' || st.k === 'stale' ? (st.likely ? ' likely landed ' : a.down ? ' on ground ' : ' last seen ') + fmtAge(st.age) + ' ago' : ''); const et = typeof etaNow !== 'undefined' && etaNow && etaNow.f === f && etaNow.min != null && st.k === 'air' ? ' ETA ' + hmin(etaNow.min) : ''; if (lb && lb.dataset.tx !== tx + et) { lb.dataset.tx = tx + et; lb.innerHTML = esc(tx) + (et ? '<span class="eta2">' + et + '</span>' : ''); lb.classList.toggle('old', st.k === 'lost' || st.k === 'stale'); } } }
   });
 }
@@ -1202,7 +1205,7 @@ function drawGo() {
 $('goCard').onclick = () => { goOpen = !goOpen; drawGo(); };
 /* ---- live ETA: the chosen helicopter to the LANDING point in the trip bar ---- */
 /* never say nobody is flying unless every helicopter was last heard on the ground: no signal is not the same as not flying */
-const noneMsg = now => FLEET.every(f => AC[f.tail].fix && AC[f.tail].down) ? 'No helicopter airborne' : 'No signal from our helicopters';
+const noneMsg = now => FLEET.every(f => !tooOld(AC[f.tail], now) && AC[f.tail].down) ? 'No helicopter airborne' : 'No signal from our helicopters';
 let etaPick = (function () { try { return localStorage.getItem('opsmapEtaAc') || ''; } catch (e) { return ''; } })(), etaNow = null;
 function liveEta(now) {
   const B = tripAB()[1]; if (!B) return null;
@@ -1232,7 +1235,8 @@ function drawSig(now) {
   if ($('sigDlg').classList.contains('open')) sigDraw(now);
 }
 function sigDraw(now) {
-  $('sigList').innerHTML = FLEET.map(f => { const a = AC[f.tail], st = status(a, now), x = a.fix, near = x ? trkNear([x.lat, x.lon]) : ''; return '<div style="padding:8px 0;border-top:1px solid var(--line)"><b>' + esc(f.name) + '</b> <span class="mut">' + f.tail + '</span><br>' + (x ? 'Last heard ' + (st.age < 60 ? 'just now' : fmtAge(st.age) + ' ago') + (near ? ', ' + esc(near) : '') + ', from ' + (x.phone ? 'a crew phone' : 'public tracking') : 'Not heard on this device in the last 3 days') + '</div>'; }).join('');
+  const L = FLEET.map(f => { const a = AC[f.tail], st = status(a, now), x = a.fix, near = x ? trkNear([x.lat, x.lon]) : ''; return '<div style="padding:8px 0;border-top:1px solid var(--line)"><b>' + esc(f.name) + '</b> <span class="mut">' + f.tail + '</span><br>' + (x ? 'Last heard ' + (st.age < 60 ? 'just now' : fmtAge(st.age) + ' ago') + (near ? ', ' + esc(near) : '') + ', from ' + (x.phone ? 'a crew phone' : 'public tracking') + (tooOld(a, now) ? '. Not on the map.' : '<br><button class="btn" data-off="' + f.tail + '" style="min-height:44px;margin-top:6px">Take off the map</button>') : 'Not heard on this device in the last 3 days') + '</div>'; }).join('');
+  if ($('sigList').dataset.h !== L) { $('sigList').dataset.h = L; $('sigList').innerHTML = L; }
   $('sigCode').style.display = tdCode() ? 'none' : ''; $('sigOk').style.display = tdCode() ? '' : 'none';
 }
 function sigOpen() { $('sigMsg').textContent = ''; $('sigDlg').classList.add('open'); sigDraw(Date.now()); }
@@ -1242,7 +1246,7 @@ async function codeTry(v) {
   try { await posCall({ action: 'list', since: posSince || undefined }); posNext = 0; posLoad(); onbFlush(); return ''; } catch (e) { try { if (old) localStorage.setItem('opsmapTdCode', old); else localStorage.removeItem('opsmapTdCode'); } catch (x) {} return e.st === 401 ? 'That code did not work.' : 'No connection. Try again.'; }
 }
 function codeBox(inp, btn, msg, done) { const go = async () => { $(msg).textContent = 'Checking'; $(btn).disabled = true; const m = await codeTry($(inp).value); $(btn).disabled = false; $(msg).textContent = m || 'Code saved. Phone positions are on.'; if (!m) { $(inp).value = ''; done(); } }; $(btn).onclick = go; $(inp).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; }
-setTimeout(() => { drawSig(Date.now()); setInterval(() => drawSig(Date.now()), 1000); $('sigClose').onclick = () => $('sigDlg').classList.remove('open'); $('sigOnb').onclick = () => { $('sigDlg').classList.remove('open'); if (!onb) onbOpen(); }; codeBox('sigIn', 'sigGo', 'sigMsg', () => drawSig(Date.now())); codeBox('onbIn', 'onbGo', 'onbMsg', onbShareText); }, 0);
+setTimeout(() => { $('sigList').onclick = e => { const b = e.target.closest('[data-off]'); if (!b) return; const t = b.dataset.off; if (onb && onb.tail === t) onbStop('On board stopped'); clearFix(t); sigDraw(Date.now()); }; drawSig(Date.now()); setInterval(() => drawSig(Date.now()), 1000); $('sigClose').onclick = () => $('sigDlg').classList.remove('open'); $('sigOnb').onclick = () => { $('sigDlg').classList.remove('open'); if (!onb) onbOpen(); }; codeBox('sigIn', 'sigGo', 'sigMsg', () => drawSig(Date.now())); codeBox('onbIn', 'onbGo', 'onbMsg', onbShareText); }, 0);
 $('liveEta').onclick = () => { const o = [''].concat(FLEET.map(f => f.tail)); etaPick = o[(o.indexOf(etaPick) + 1) % o.length]; try { localStorage.setItem('opsmapEtaAc', etaPick); } catch (e) {} drawEta(); };
 let tripSel = (function () { try { return JSON.parse(localStorage.getItem('opsmapTrip') || '{}') || {}; } catch (e) { return {}; } })();
 function saveTrip() { const t = id => { const e = $(id), o = e.options[e.selectedIndex]; return o ? o.textContent : ''; }; tripSel = { from: t('tpFrom'), to: t('tpTo') }; try { localStorage.setItem('opsmapTrip', JSON.stringify(tripSel)); } catch (e) {} }
@@ -1731,7 +1735,7 @@ function setFull(on) {
 }
 const mb = document.createElement('div'); mb.id = 'mapBtns'; mb.innerHTML = '<button class="btn" id="infoBtn">Show info</button><button class="btn" id="trkBtn2">Track aircraft</button><button class="btn" id="allBtn2">All aircraft</button><button class="btn" id="cleanBtn2">Clean map</button><button class="btn" id="goPill">...</button><button class="btn" id="altBtn2">Altitude</button><button class="btn" id="onbBtn2">On board</button><button class="btn" id="tdBtn2">Turn down</button>'; document.body.appendChild(mb);
 $('infoBtn').onclick = () => { const on = document.body.classList.toggle('info'); $('infoBtn').textContent = on ? 'Hide info' : 'Show info'; if (!on) togglePanel(false); };
-function showAll() { const pts = FLEET.map(f => curPos(AC[f.tail], Date.now())).filter(Boolean); if (!pts.length) { toast('No aircraft position received yet', false); return; } if (pts.length === 1) map.setView(pts[0], 10); else map.fitBounds(pts, { padding: [70, 70], maxZoom: 12 }); }
+function showAll() { const pts = FLEET.map(f => tooOld(AC[f.tail], Date.now()) ? null : curPos(AC[f.tail], Date.now())).filter(Boolean); if (!pts.length) { toast('No signal from our helicopters right now', false); return; } if (pts.length === 1) map.setView(pts[0], 10); else map.fitBounds(pts, { padding: [70, 70], maxZoom: 12 }); }
 $('goPill').onclick = () => { goOpen = true; drawGo(); if (!document.body.classList.contains('info')) $('infoBtn').click(); }; drawGo();
 /* ---- turn-down log: shared across every device, one entry per aircraft and trip, with the airport reports saved beside it ---- */
 const TD_URL = 'https://rlsbxdksztwezncpbdgu.supabase.co/functions/v1/turndown', TD_R = { weather: 'Weather', crew_rest: 'Crew rest', maintenance: 'Maintenance', no_pilot: 'No pilot', no_nurse: 'No nurse' };
@@ -1795,7 +1799,7 @@ function onbWatch() {
 }
 function onbStart(tail) { if (!navigator.geolocation) { toast('This device has no GPS', true); return; } onb = { tail, start: Date.now(), flew: 0 }; onbLast = null; sv('opsmapOnb', onb); $('onbDlg').classList.remove('open'); document.body.classList.add('onb'); stayAwake(); onbWatch(); drawOnb(); }
 document.addEventListener('visibilitychange', () => { if (!onb) return; if (document.hidden) { onbHid = Date.now(); return; } const m = onbHid ? (Date.now() - onbHid) / 1000 : 0; onbHid = 0; onbWatch(); if (m > 20) { onbGap = 'Tracking paused for ' + fmtAge(m) + ' because this app was not on the screen.'; toast(onbGap, true); } });
-function onbStop(why) { onbGap = ''; if (onbW != null) navigator.geolocation.clearWatch(onbW); onbW = null; onb = null; sv('opsmapOnb', null); document.body.classList.remove('onb'); drawOnb(); if (why) toast(why, false); onbFlush(); }
+function onbStop(why) { onbGap = ''; const was = onb && !onb.flew && AC[onb.tail].fix && AC[onb.tail].fix.phone ? onb.tail : ''; if (was) { onbQ = onbQ.filter(x => x[0] !== was); setTimeout(() => clearFix(was), 0); }   /* started but never flew: that phone was not a helicopter position */ if (onbW != null) navigator.geolocation.clearWatch(onbW); onbW = null; onb = null; sv('opsmapOnb', null); document.body.classList.remove('onb'); drawOnb(); if (why) toast(why, false); onbFlush(); }
 async function onbFlush() {
   if (onbBusy || !onbQ.length || !tdCode()) return; onbBusy = true;
   try { while (onbQ.length) { const tail = onbQ[0][0], b = onbQ.filter(x => x[0] === tail).slice(0, 300); await posCall({ action: 'send', tail, pts: b.map(x => x.slice(1)) }); onbQ = onbQ.filter(x => b.indexOf(x) < 0); onbPosted = Date.now(); } } catch (e) {}
