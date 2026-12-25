@@ -41,10 +41,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 #mtFull{display:none;position:fixed;inset:0;z-index:3000;background:var(--bg);overflow:auto;padding:12px}
 #mtFull.open{display:block}
 .mtHead{position:sticky;top:-12px;background:var(--bg);padding:10px 0;margin:0;z-index:2}
+#mtTabs{display:flex;gap:8px;flex-wrap:wrap}#mtTabs .btn{min-height:48px;font-size:17px;font-weight:800;padding:8px 14px;border-width:2px}#mtTabs .btn.bad{border-color:#ff3b57}#mtTabs .btn small{color:#ff8a9a;font-weight:800}#mtTabs .btn.on small{color:#8b0018}
 .mtCard{background:var(--panel);border:1px solid var(--line);border-left:8px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0}
 .mtCard h3{margin:0 0 4px;font-size:20px}
 .mtRaw{font:700 20px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#07111a;border-radius:8px;padding:10px 12px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
-@media(max-width:520px){.mtHead{flex-wrap:nowrap}.mtHead .btn{padding:10px 12px!important;font-size:17px!important}#mtWhen{font-size:12px!important}.mtRaw{font-size:18px}}
+@media(max-width:520px){.mtHead{flex-wrap:nowrap!important}#mtTabs{gap:6px}#mtTabs .btn{font-size:15px;padding:6px 10px;min-height:44px}.mtHead .btn{padding:10px 12px!important;font-size:17px!important}#mtWhen{font-size:12px!important}.mtRaw{font-size:18px}}
 .mtRaw .rmk{color:#ffd66b;display:block;margin-top:6px}
 .mtPlain{font-size:17px;margin-top:6px}.mtPlain ul{margin:4px 0 0;padding-left:20px}
 #mtMsg:not(:empty){background:#3a2f08;border-left:6px solid #fbbf24;border-radius:8px;padding:8px 12px;font-size:17px;margin:8px 0}
@@ -276,7 +277,7 @@ body.full #trkBar{position:static;flex:1 1 100%;margin:0;max-width:none}
  </div>
 </div>
 <div id="olFull"><div class="row" style="position:sticky;top:0;background:var(--bg);padding:6px 0 10px;z-index:2"><h2 style="margin:0;font-size:22px">3-day weather outlook</h2><span class="sp"></span><button class="btn on" id="olFullClose" style="font-size:20px;font-weight:800;padding:12px 22px;min-height:50px">Close</button></div><div id="olFullTrip" style="font-size:18px;font-weight:800;margin-bottom:8px"></div><div id="olFullBody"></div></div>
-<div id="mtFull" role="dialog" aria-label="METARs"><div class="row mtHead"><h2 style="margin:0;font-size:22px">METARs</h2><span id="mtWhen" class="mut" style="font-size:14px"></span><span class="sp"></span><button class="btn" id="mtRef" style="font-size:18px;padding:12px 18px;min-height:50px">Refresh</button><button class="btn on" id="mtClose" style="font-size:20px;font-weight:800;padding:12px 22px;min-height:50px">Close</button></div><div id="mtMsg" role="status"></div><div id="mtBody"></div><div class="mut" style="font-size:14px;margin:12px 0">Reports come from the National Weather Service (aviationweather.gov) and are checked every 5 minutes. Visibility is in statute miles (SM). The coded report is the official one. The plain-word lines are a reading aid and may not cover every code.</div></div>
+<div id="mtFull" role="dialog" aria-label="METARs"><div class="row mtHead"><h2 style="margin:0;font-size:22px">METARs</h2><span id="mtWhen" class="mut" style="font-size:14px"></span><span class="sp"></span><button class="btn" id="mtRef" style="font-size:18px;padding:12px 18px;min-height:50px">Refresh</button><button class="btn on" id="mtClose" style="font-size:20px;font-weight:800;padding:12px 22px;min-height:50px">Close</button></div><div id="mtTabs" role="group" aria-label="Choose an airport"></div><div id="mtMsg" role="status"></div><div id="mtBody"></div><div class="mut" style="font-size:14px;margin:12px 0">Reports come from the National Weather Service (aviationweather.gov) and are checked every 5 minutes. Visibility is in statute miles (SM). The coded report is the official one. The plain-word lines are a reading aid and may not cover every code.</div></div>
 <section id="tripBar"><button id="goCard" type="button" title="Tap for the reasons"></button><label>TAKEOFF<select id="tpFrom"></select></label><span class="arw">&#10132;</span><label>LANDING<select id="tpTo"></select></label><button class="btn" id="tpGo">Direct route</button><button class="btn" id="tpChain">Island chain</button><button class="btn" id="tpNext" title="Start the next leg from the place you just landed">Next leg</button><div id="tripStats"></div><button id="liveEta" type="button" title="Tap to choose which helicopter"></button></section>
 <section id="msnStrip"><div id="msnRibbon" title="Tap to open or close the details"></div><div id="msnPanel"><div class="card" id="msnCard" style="margin:0">
  <h2>Mission board <span class="mut" style="font-weight:400;font-size:12px">launch, time at hospital, landing, cruise altitude</span><span class="sp"></span><button class="btn" id="msnTog">Hide</button></h2>
@@ -837,7 +838,8 @@ function cautionOf(m) {
 }
 let metarOpen = false;
 /* ---------- METARs tab: the whole coded report, remarks included ---------- */
-let mtFail = false, mtAt = 0;
+let mtFail = false, mtAt = 0, mtPick = '';   // mtPick: one airport, or '' for all
+const APT_SHORT = { KEYW: 'Key West', KMTH: 'Marathon', KTMB: 'Miami Executive', KHST: 'Homestead', KMIA: 'Miami Intl' };
 const DIRW = { N: 'north', NE: 'northeast', E: 'east', SE: 'southeast', S: 'south', SW: 'southwest', W: 'west', NW: 'northwest' };
 function rmkWords(rmk) {   // plain words for the common remark codes; anything not listed here still shows in the coded line
   const o = [], t = ' ' + String(rmk || '').replace(/\$/, ' $ ').replace(/\s+/g, ' ') + ' '; let m;
@@ -865,7 +867,8 @@ function drawMetarTab() {
   const arr = window._metars || [];
   $('mtWhen').textContent = mtAt ? 'Checked ' + hhmm(mtAt / 1000) : '';
   $('mtMsg').textContent = mtFail ? (arr.length ? 'Could not get new reports just now. These are the last ones received.' : 'Weather reports are unavailable right now. Tap Refresh to try again.') : '';
-  $('mtBody').innerHTML = arr.length || mtAt ? METAR_IDS.map(id => {
+  $('mtTabs').innerHTML = [''].concat(METAR_IDS).map(id => { const m = id && arr.find(x => x.icaoId === id), ng = m && wxNoGo(m); return '<button type="button" class="btn' + (mtPick === id ? ' on' : '') + (ng ? ' bad' : '') + '" data-mt="' + id + '" aria-pressed="' + (mtPick === id) + '">' + esc(id ? APT_SHORT[id] || id : 'All') + (ng ? ' <small>NO GO</small>' : '') + '</button>'; }).join('');
+  $('mtBody').innerHTML = arr.length || mtAt ? METAR_IDS.filter(id => !mtPick || id === mtPick).map(id => {
     const m = arr.find(x => x.icaoId === id), nm = APT[id] || id;
     if (!m) return '<div class="mtCard"><h3>' + esc(id) + ' <span style="font-weight:400">' + esc(nm) + '</span></h3><div style="font-size:17px">No report from this airport right now.</div></div>';
     const raw = String(m.rawOb || '').trim(), i = raw.search(/\sRMK\b/), body = i < 0 ? raw : raw.slice(0, i), rmk = i < 0 ? '' : raw.slice(i).trim(), ng = wxNoGo(m), cat = m.fltCat || 'U', w = rmkWords(rmk.replace(/^RMK\s*/, ''));
@@ -876,7 +879,8 @@ function drawMetarTab() {
       '<div class="mtPlain"><b>In plain words:</b> ' + esc(plainWx(m)) + '</div>' + (rmk ? (w.length ? '<div class="mtPlain"><b>Remarks:</b><ul>' + w.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '') : '<div class="mtPlain mut" style="font-size:15px">No remarks in this report.</div>') + '</div>';
   }).join('') : '<div style="font-size:18px;padding:12px 0">' + (mtFail ? '' : 'Loading') + '</div>';
 }
-$('mtBtn').onclick = () => { $('mtFull').classList.add('open'); $('mtFull').scrollTop = 0; drawMetarTab(); $('mtClose').focus(); if (Date.now() - mtAt > 60000) loadMetars(); };
+$('mtTabs').onclick = e => { const b = e.target.closest('[data-mt]'); if (!b) return; mtPick = b.dataset.mt; drawMetarTab(); $('mtFull').scrollTop = 0; };
+$('mtBtn').onclick = () => { mtPick = ''; $('mtFull').classList.add('open'); $('mtFull').scrollTop = 0; drawMetarTab(); $('mtClose').focus(); if (Date.now() - mtAt > 60000) loadMetars(); };
 $('mtClose').onclick = () => { $('mtFull').classList.remove('open'); $('mtBtn').focus(); };
 $('mtRef').onclick = async () => { const b = $('mtRef'); b.disabled = true; b.textContent = 'Checking'; try { await loadMetars(); } finally { b.disabled = false; b.textContent = 'Refresh'; } };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('mtFull').classList.contains('open')) $('mtClose').click(); });
