@@ -1698,24 +1698,13 @@ function siren(kind, secs) {
   for (let t = 0; t < secs; t += per / 2) { const up = Math.round(t / (per / 2)) % 2 === 0; o.frequency.setValueAtTime(up ? lo : hi, t0 + t); o.frequency.linearRampToValueAtTime(up ? hi : lo, t0 + t + per / 2); }
   o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + secs);
 }
-function toast(msg, bad, snd) { const t = document.createElement('div'); t.textContent = msg; t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:' + (50 + document.querySelectorAll('.toast').length * 46) + 'px;z-index:1400;padding:10px 16px;border-radius:8px;font-weight:700;color:#fff;background:' + (bad ? '#c62828' : '#1565c0') + ';box-shadow:0 2px 10px #0008'; t.className = 'toast'; document.body.appendChild(t); setTimeout(() => t.remove(), 12000); if (snd === 'yelp') siren('yelp', 3); else tone(bad ? [520, 420, 520] : [880], .22, .3); }
-let launchTimer = null, launchQ = [];
-function launchAlert(f) {
-  if (onb && onb.tail === f.tail) return;   // no launch alarm on the phone that is on board
-  launchQ.push(f.name + ' (' + f.tail + ')');
-  let bar = $('launchBar');
-  if (!bar) { bar = document.createElement('div'); bar.id = 'launchBar'; bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:1500;padding:14px;text-align:center;font-size:20px;font-weight:800;color:#fff;background:#d84315;box-shadow:0 3px 14px #000a;animation:lpulse 1s infinite'; document.body.appendChild(bar); const st = document.createElement('style'); st.textContent = '@keyframes lpulse{50%{background:#ff7043}}'; document.head.appendChild(st); }
-  bar.innerHTML = 'LAUNCH: ' + esc(launchQ.join(' and ')) + ' airborne &nbsp; <button id="launchAck" style="font-size:16px;font-weight:700;padding:6px 14px;border-radius:8px;border:0">Acknowledge</button>';
-  $('launchAck').onclick = () => { clearInterval(launchTimer); launchTimer = null; launchQ = []; bar.remove(); };
-  const chime = () => siren('wail', 4);
-  chime(); clearInterval(launchTimer); let n = 0; launchTimer = setInterval(() => { if (++n > 5) { clearInterval(launchTimer); return; } chime(); }, 8000);
-}
+function toast(msg, bad, snd) { const t = document.createElement('div'); t.textContent = msg; t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:' + (50 + document.querySelectorAll('.toast').length * 46) + 'px;z-index:1400;padding:10px 16px;border-radius:8px;font-weight:700;color:#fff;background:' + (bad ? '#c62828' : '#1565c0') + ';box-shadow:0 2px 10px #0008'; t.className = 'toast'; document.body.appendChild(t); setTimeout(() => t.remove(), 12000); if (snd === 'quiet') return; if (snd === 'yelp') siren('yelp', 3); else tone(bad ? [520, 420, 520] : [880], .22, .3); }
 setInterval(() => {
   const now = Date.now();
   FLEET.forEach(f => { const st = status(AC[f.tail], now), k = st.k, p = lastK[f.tail]; lastK[f.tail] = k; const wasGood = (evLast[f.tail] || {}).good, A = AC[f.tail], MS = msnState[f.tail] || {}, quietDown = A.down && (k === 'stale' || k === 'lost'); missionUpdate(f, quietDown && (MS.leg || (MS.stop && MS.stop.unconf)) ? 'gnd' : k, p); evTrack(f, k, p);
     if (quietDown && (evLast[f.tail] || {}).good === 'air') { evLast[f.tail].good = 'gnd'; evAdd(f, 'LANDED', A.fix, { t: A.downAt, note: 'on the ground by this time, landing itself not seen' }); }
     if (p === undefined || p === k) return;
-    if (k === 'air' && (p === 'gnd' || p === 'none' || wasGood === 'gnd')) launchAlert(f);
+    if (k === 'air' && (p === 'gnd' || p === 'none' || wasGood === 'gnd')) { if (!(onb && onb.tail === f.tail)) toast(f.name + ' (' + f.tail + ')' + (p === 'gnd' || wasGood === 'gnd' ? ' airborne' : ' picked up in flight'), false, 'quiet'); }   // a short silent note, never an alarm
     else if (k === 'air' && p !== 'air') toast(f.name + ' (' + f.tail + ') airborne', false);
     else if (k === 'gnd' && p === 'air') toast(f.name + ' (' + f.tail + ') landed', false);
     else if (k === 'stale' || k === 'lost') { if (p === 'air') toast(f.name + ' (' + f.tail + ') NO POSITION UPDATE while airborne', true); }
@@ -1723,7 +1712,7 @@ setInterval(() => {
   });
 }, 2000);
 $('sndBtn').textContent = soundOn ? 'Sound alerts: on' : 'Sound alerts: off';
-$('sndBtn').onclick = () => { soundOn = !soundOn; try { localStorage.setItem('opsmapSound', soundOn ? '1' : '0'); } catch (e) {} $('sndBtn').textContent = soundOn ? 'Sound alerts: on' : 'Sound alerts: off'; if (soundOn) { audio(); siren('wail', 2); } };
+$('sndBtn').onclick = () => { soundOn = !soundOn; try { localStorage.setItem('opsmapSound', soundOn ? '1' : '0'); } catch (e) {} $('sndBtn').textContent = soundOn ? 'Sound alerts: on' : 'Sound alerts: off'; if (soundOn) { audio(); tone([880], .22, .3); } };
 setInterval(loadTraffic, CONFIG.trafficMs); setInterval(drawWatch, 2000);
 setInterval(loadWeatherMaps, 5 * 60000);
 setInterval(loadMetars, 5 * 60000); renderMins(); setInterval(() => { if ($('minsForm').style.display === 'none') renderMins(); }, 600000);
