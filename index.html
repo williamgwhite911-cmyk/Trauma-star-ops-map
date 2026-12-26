@@ -1172,7 +1172,7 @@ const hmin = m => { m = Math.max(1, Math.round(m)); return m >= 60 ? Math.floor(
 const driveCache = {}; let tsSeq = 0;
 function tripStats() {
   const pts = tripPoints(), A = pts[+$('tpFrom').value], B = pts[+$('tpTo').value], box = $('tripStats'); if (!A || !B || !box) return;
-  const chainMode = window._tripMode === 'chain', nm = pathLen(chainMode ? chainPath(A.ll, B.ll) : directPath(A.ll, B.ll)), sm = nm * 1.15078, ft = nm / CONFIG.cruiseKt * 60, key = A.ll.join() + '|' + B.ll.join(), me = ++tsSeq, lab = chainMode ? ' &middot; island chain' : viaSum(A.ll, B.ll) ? ' &middot; via Summerland Key' : ' &middot; direct';
+  const chainMode = window._tripMode === 'chain', nm = pathLen(chainMode ? chainPath(A.ll, B.ll) : directPath(A.ll, B.ll)), sm = nm * 1.15078, ft = nm / CONFIG.cruiseKt * 60, key = A.ll.join() + '|' + B.ll.join(), me = ++tsSeq, lab = chainMode ? ' &middot; island chain' : viaPt(A.ll, B.ll) ? ' &middot; via ' + viaPt(A.ll, B.ll).n : ' &middot; direct';
   const draw = d => { box.innerHTML = '<div class="st"><small>MILES' + lab + '</small><b>' + sm.toFixed(1) + ' mi</b></div><div class="st"><small>FLIGHT TIME at ' + CONFIG.cruiseKt + ' kt</small><b>' + hmin(ft) + '</b></div><div class="st"><small>DRIVE TIME' + (d ? (d.est ? ' (estimate)' : ' (road)') : '') + '</small><b>' + (d ? hmin(d.min) : '...') + '</b>' + (d ? '<small>' + d.mi.toFixed(0) + ' road mi</small>' : '') + '</div>'; };
   if (driveCache[key]) return draw(driveCache[key]);
   draw(null);
@@ -1371,9 +1371,12 @@ async function radarScan(A, B) {   // every 2 nautical miles over the whole area
   return ret;
 }
 const CHAIN = [[24.556, -81.759], [24.585, -81.668], [24.655, -81.54], [24.667, -81.37], [24.69, -81.20], [24.726, -81.051], [24.82, -80.81], [24.92, -80.63], [25.011, -80.516], [25.087, -80.447], [25.30, -80.38], [25.47, -80.33], [25.60, -80.28], [25.72, -80.22]];
-/* Trauma Star routing, from the pilots on Dec 26, 2026: Key West to any Miami landing zone goes to Summerland Key first, then direct. The turn point is Summerland Key Cove Airport (FD51) */
-const SUMMERLAND = [24.6588, -81.4415], viaSum = (A, B) => dist(A, [24.57, -81.75]) <= 8 && B[0] > 25.4 && B[1] > -80.9;
-const directPath = (A, B) => viaSum(A, B) ? [A, SUMMERLAND, B] : [A, B];
+/* Trauma Star routing, from the pilots on Dec 26, 2026. Key West to any Miami landing zone: Summerland Key first, then direct (turn point Summerland Key Cove Airport, FD51).
+   Miami back to Key West: always by way of Marathon (turn point Marathon base) */
+const SUMMERLAND = { n: 'Summerland Key', ll: [24.6588, -81.4415] }, VIA_MTH = { n: 'Marathon', ll: BASE_DEF.NORTH };
+const inKW = p => dist(p, [24.57, -81.75]) <= 8, inMia = p => p[0] > 25.4 && p[1] > -80.9;
+const viaPt = (A, B) => inKW(A) && inMia(B) ? SUMMERLAND : inMia(A) && inKW(B) ? VIA_MTH : null;
+const directPath = (A, B) => { const v = viaPt(A, B); return v ? [A, v.ll, B] : [A, B]; };
 function nearIdx(ll) { let bi = 0, bd = 1e9; CHAIN.forEach((c, i) => { const d = dist(c, ll); if (d < bd) { bd = d; bi = i; } }); return bi; }
 function chainPath(A, B) {
   const ia = nearIdx(A), ib = nearIdx(B), mid = [];
@@ -1408,13 +1411,13 @@ async function tripGo(refresh, mode) {
   mode = mode || window._tripMode || 'direct'; window._tripMode = mode;
   const pts = tripPoints(), A = pts[+$('tpFrom').value], B = pts[+$('tpTo').value], out = $('tpOut');
   if (!A || !B) return; if (tripLine) map.removeLayer(tripLine);
-  const path = mode === 'chain' ? chainPath(A.ll, B.ll) : directPath(A.ll, B.ll), via = mode !== 'chain' && viaSum(A.ll, B.ll);
-  if (tripVia) { map.removeLayer(tripVia); tripVia = null; } if (via) tripVia = L.circleMarker(SUMMERLAND, { radius: 6, color: '#fbbf24', weight: 3, fillColor: '#111', fillOpacity: 1, interactive: false }).addTo(map).bindTooltip('Summerland Key', { permanent: true, direction: 'bottom', offset: [0, 6], className: 'basetip' });
+  const path = mode === 'chain' ? chainPath(A.ll, B.ll) : directPath(A.ll, B.ll), via = mode !== 'chain' ? viaPt(A.ll, B.ll) : null;
+  if (tripVia) { map.removeLayer(tripVia); tripVia = null; } if (via) tripVia = L.circleMarker(via.ll, { radius: 6, color: '#fbbf24', weight: 3, fillColor: '#111', fillOpacity: 1, interactive: false }).addTo(map).bindTooltip(via.n, { permanent: true, direction: 'bottom', offset: [0, 6], className: 'basetip' });
   tripLine = L.polyline(path, { color: '#fbbf24', weight: 3, dashArray: '6 6' }).addTo(map); if (refresh !== true) map.fitBounds(tripLine.getBounds().pad(.4));
   window._trip = true; $('tpGo').classList.toggle('on', mode !== 'chain'); $('tpChain').classList.toggle('on', mode === 'chain'); tripStats();
-  const d = pathLen(path), mid = pointAt(path, .5), label = mode === 'chain' ? 'Island chain route' : via ? 'Route via Summerland Key' : 'Direct route';
+  const d = pathLen(path), mid = pointAt(path, .5), label = mode === 'chain' ? 'Island chain route' : via ? 'Route via ' + via.n : 'Direct route';
   const mins = Math.round(d / 140 * 60), tt = mins >= 60 ? Math.floor(mins / 60) + ' HR ' + String(mins % 60).padStart(2, '0') + ' MIN' : mins + ' MIN';
-  let h = '<div style="font-size:32px;font-weight:900;text-align:center;line-height:1.15;margin:6px 0">' + Math.round(d * SMI) + ' MILES<br>' + tt + '</div><div style="font-size:13px"><b>' + label + ':</b> <b>' + esc(A.n) + '</b> to <b>' + esc(B.n) + '</b>' + (mode === 'chain' ? ', following the Keys' : via ? ', Summerland Key first (' + Math.round(dist(A.ll, SUMMERLAND) * SMI) + ' mi), then direct (' + Math.round(dist(SUMMERLAND, B.ll) * SMI) + ' mi)' : ', bearing ' + String(Math.round(brg(A.ll, B.ll))).padStart(3, '0') + '\u00b0, straight line') + '. Time is at 140 kt.</div>';
+  let h = '<div style="font-size:32px;font-weight:900;text-align:center;line-height:1.15;margin:6px 0">' + Math.round(d * SMI) + ' MILES<br>' + tt + '</div><div style="font-size:13px"><b>' + label + ':</b> <b>' + esc(A.n) + '</b> to <b>' + esc(B.n) + '</b>' + (mode === 'chain' ? ', following the Keys' : via ? ', ' + via.n + ' first (' + Math.round(dist(A.ll, via.ll) * SMI) + ' mi), then direct (' + Math.round(dist(via.ll, B.ll) * SMI) + ' mi)' : ', bearing ' + String(Math.round(brg(A.ll, B.ll))).padStart(3, '0') + '\u00b0, straight line') + '. Time is at 140 kt.</div>';
   if (refresh !== true) out.innerHTML = h + '<div class="mut">Loading forecast</div>';
   const spots = mode === 'chain' ? [['Takeoff', A.ll], ['One third of the way', pointAt(path, 1 / 3)], ['Two thirds of the way', pointAt(path, 2 / 3)], ['Landing', B.ll]] : [['Takeoff', A.ll], ['Midpoint', mid], ['Landing', B.ll]];
   const chk = path.concat(spots.map(x => x[1]));
