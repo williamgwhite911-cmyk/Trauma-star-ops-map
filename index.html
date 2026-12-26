@@ -432,7 +432,7 @@ async function loadWeatherMaps() {
     radarLayers.forEach(l => map.removeLayer(l)); radarLayers = [];
     const fr = ((d.radar && d.radar.past) || []).slice(-6).concat((d.radar && d.radar.nowcast) || []);
     radarFrames = fr;
-    window._rv = { host, path: ((d.radar && d.radar.past) || []).slice(-1)[0] ? d.radar.past.slice(-1)[0].path : null };
+    window._rv = { host, path: ((d.radar && d.radar.past) || []).slice(-1)[0] ? d.radar.past.slice(-1)[0].path : null, time: (((d.radar && d.radar.past) || []).slice(-1)[0] || {}).time };
     radarLayers = fr.map(f => L.tileLayer(host + f.path + '/256/{z}/{x}/{y}/2/1_1.png', { opacity: 0, maxNativeZoom: 7, maxZoom: 18, zIndex: 400 }));
     radarLayers.forEach(l => l.addTo(map));
     radarIdx = Math.max(0, fr.length - 1 - ((d.radar && d.radar.nowcast ? d.radar.nowcast.length : 0)));
@@ -1186,6 +1186,7 @@ function tripStats() {
 let goData = null, goSeq = 0, goOpen = false;
 const goKey = () => { const [A, B] = tripAB(); return A && B ? A.n + '|' + B.n : ''; };
 function nextSun(deg, now) { const e = t => sunElev(t, 24.6, -81.5) - deg, up = e(now) > 0; for (let t = now; t < now + 86400000; t += 60000) if ((e(t) > 0) !== up) return { t, up }; return null; }
+const wxFull = m => m.visib != null && m.visib !== '' && m.wspd != null && m.wspd !== '';
 function stationsFor(ll, nm) { return (window._metars || []).filter(m => m.lat != null).map(m => ({ m, d: dist(ll, [m.lat, m.lon]) })).filter(x => x.d <= nm).sort((a, b) => a.d - b.d); }
 const obsMin = m => m.obsTime ? (Date.now() - m.obsTime * 1000) / 60000 : Infinity;
 function ltgScan(path) {   // any lightning density drawn within 25 nm of the route; null when the image cannot be read
@@ -1209,7 +1210,7 @@ async function loadGo() {
 }
 function rateGo(now) {
   const [A, B] = tripAB(), g = goData; if (!A || !B) return null;
-  const sA = stationsFor(A.ll, 30)[0], sB = stationsFor(B.ll, 30)[0], out = { A, B, wind: sB, miss: [], nogo: [], caut: [], bad: [] };
+  const near1 = ll => { const l = stationsFor(ll, 30), ok = l.find(x => wxFull(x.m) && obsMin(x.m) <= 90); if (ok) ok.skip = l.filter(x => x.d < ok.d && !wxFull(x.m)).map(x => x.m.icaoId); return ok; }, sA = near1(A.ll), sB = near1(B.ll), out = { A, B, wind: sB, miss: [], nogo: [], caut: [], bad: [] };
   const lv = etaNow && etaNow.min != null ? now + etaNow.min * 60000 : now + dist(A.ll, B.ll) / CONFIG.cruiseKt * 3600000; out.arr = lv;
   const fresh = x => x && obsMin(x.m) <= 90;
   if (!g || g.key !== goKey()) { out.level = 'WAIT'; return out; }
@@ -1217,10 +1218,11 @@ function rateGo(now) {
   const v = verdict([], mets, g.tafs || [], g.radar, []); out.nogo = v.nogo.slice(); out.caut = v.caut.slice(); out.bad = v.bad.slice();
   mets.forEach(m => { const c = cautionOf(m); if (c && !wxNoGo(m)) out.caut.push((APT[m.icaoId] || m.icaoId) + ': ' + c); });
   if (fresh(sB) && !wxNoGo(sB.m)) { const late = wxNoGo(Object.assign({}, sB.m, { timeFrom: lv / 1000 })); if (late) { const line = 'landing after dark, below night minimums: ' + late; out.nogo.push(line); out.bad.push({ m: sB.m, why: line, line }); } }
+  [...new Set([sA, sB].filter(Boolean).map(x => x.skip.map(i => i + '|' + x.m.icaoId)).flat())].forEach(k => { const [i, j] = k.split('|'); out.caut.push((APT[i] || i) + ' is not reporting wind or visibility, so ' + (APT[j] || j) + ' is used instead'); });
   const ls = ltgSay(g.ltg); if (ls) (ls[0] ? out.nogo : out.caut).push(ls[1]);
   if (fresh(sB) && !minsAt(now).night && minsAt(lv).night) { const f = Object.assign({}, sB.m, { timeFrom: lv / 1000 }), c = wxNoGo(f) ? '' : cautionOf(f); if (/your own limit/.test(c)) out.caut.push('landing after dark: ' + c); }
   if (!minsAt(now).night && minsAt(lv).night) out.caut.push('landing after dark, night minimums apply');
-  const rv = window._routeV; if (rv && rv.key === g.key && now - rv.t < 600000) { const live = mets.map(m => m.icaoId), extra = rv.v.bad.filter(b => live.indexOf(b.m.icaoId) < 0), seen = rv.v.bad.filter(b => live.indexOf(b.m.icaoId) >= 0).map(b => b.line); out.bad.push(...extra); out.nogo.push(...rv.v.nogo.filter(x => seen.indexOf(x) < 0)); out.caut.push(...rv.v.caut); }   // an airport already rated above uses its newest reading only
+  const rv = window._routeV; if (rv && rv.key === g.key && now - rv.t < 600000) { const own = x => window._tripMode === 'chain' || !((/on radar/.test(x) && g.radar && g.radar.ok) || (/^lightning/.test(x) && g.ltg)); const live = mets.map(m => m.icaoId), extra = rv.v.bad.filter(b => live.indexOf(b.m.icaoId) < 0), seen = rv.v.bad.filter(b => live.indexOf(b.m.icaoId) >= 0).map(b => b.line); out.bad.push(...extra); out.nogo.push(...rv.v.nogo.filter(x => seen.indexOf(x) < 0 && own(x))); out.caut.push(...rv.v.caut.filter(own)); }   // an airport already rated above uses its newest reading only
   const okRadar = g.radar && g.radar.ok; if (!okRadar) out.miss.push('radar'); if (!g.ltg) out.miss.push('lightning'); if (!g.tafs) out.miss.push('airport forecasts');
   const u = a => a.filter((x, i) => a.indexOf(x) === i); out.nogo = u(out.nogo); out.caut = u(out.caut);
   const blind = !fresh(sA) || !fresh(sB) || now - g.t > 15 * 60000; if (!fresh(sA)) out.miss.push('current weather near takeoff'); if (!fresh(sB)) out.miss.push('current weather near landing');
@@ -1352,18 +1354,20 @@ function tileImg(z, x, y) {
   if (!tileCache[k] || Date.now() - tileCache[k].t > 240000) tileCache[k] = { t: Date.now(), p: new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(im, 0, 0); res(g.getImageData(0, 0, 256, 256).data); } catch (e) { res(null); } }; im.onerror = () => res(null); im.src = rv.host + rv.path + '/256/' + k + '/2/1_1.png'; setTimeout(() => res(null), 8000); }) };
   return tileCache[k].p;
 }
+/* RainViewer color scheme 2: tan and see-through below 15 dBZ (haze, clutter, drizzle), blue from 15 to 34 dBZ (rain), yellow, orange and red from 35 dBZ up (strong). Tan is reddish too, so it must be ruled out first */
+const radarClass = d => d[3] < 235 ? 0 : d[0] > d[2] + 30 || d[0] > 160 ? 2 : 1;
 async function radarAt(lat, lon) {
   const z = 7, n = 2 ** z, x = (lon + 180) / 360 * n, la = lat * Math.PI / 180, y = (1 - Math.log(Math.tan(la) + 1 / Math.cos(la)) / Math.PI) / 2 * n;
   const g = await tileImg(z, Math.floor(x), Math.floor(y)); if (!g) return null;
   const i = (Math.floor((y % 1) * 256) * 256 + Math.floor((x % 1) * 256)) * 4, d = [g[i], g[i + 1], g[i + 2], g[i + 3]];
-  if (d[3] < 25) return 0; return (d[0] > d[2] + 30) ? 2 : 1;
+  return radarClass(d);
 }
 async function radarScan(A, B) {   // every 2 nautical miles over the whole area within 25 of the line, takeoff and landing included
   const len = dist(A, B), br = brg(A, B), pts = [], ret = { near: 0, strongNear: 0, strongWide: 0, ok: true }, W = RT.strongCautionNm;
   for (let u = -W; u <= len + W; u += 2) { const o = u < 0 ? -u : u > len ? u - len : 0, base = move(A, u < 0 ? (br + 180) % 360 : br, Math.abs(u)); for (let v = -W; v <= W; v += 2) { const d = Math.hypot(o, v); if (d <= W) pts.push([v ? move(base, (br + (v < 0 ? 270 : 90)) % 360, Math.abs(v)) : base, d]); } }
   const vals = await Promise.all(pts.map(p => radarAt(p[0][0], p[0][1])));
   if (vals.every(v => v == null)) return { ok: false };
-  pts.forEach((p, i) => { const v = vals[i]; if (!v) return; const r = p[1]; if (r <= RT.anyCautionNm) ret.near++; if (v === 2 && r <= RT.strongNoGoNm) ret.strongNear++; if (v === 2 && r <= RT.strongCautionNm) ret.strongWide++; });
+  pts.forEach((p, i) => { const v = vals[i]; if (!v) return; const r = p[1]; if (r <= RT.anyCautionNm) ret.near++; if (v === 2 && r <= RT.strongNoGoNm) ret.strongNear++; if (v === 2 && r <= RT.strongCautionNm) { ret.strongWide++; if (!ret.at || r < ret.at.r) ret.at = { r, ll: p[0] }; } });
   return ret;
 }
 const CHAIN = [[24.556, -81.759], [24.585, -81.668], [24.655, -81.54], [24.667, -81.37], [24.69, -81.20], [24.726, -81.051], [24.82, -80.81], [24.92, -80.63], [25.011, -80.516], [25.087, -80.447], [25.30, -80.38], [25.47, -80.33], [25.60, -80.28], [25.72, -80.22]];
@@ -1376,7 +1380,7 @@ function chainPath(A, B) {
 }
 function pathLen(p) { let t = 0; for (let i = 1; i < p.length; i++) t += dist(p[i - 1], p[i]); return t; }
 function pointAt(p, f) { const tot = pathLen(p); let want = tot * f; for (let i = 1; i < p.length; i++) { const d = dist(p[i - 1], p[i]); if (want <= d || i === p.length - 1) { const k = d ? Math.min(1, want / d) : 0; return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k]; } want -= d; } return p[0]; }
-async function radarScanPath(p) { const rs = []; for (let i = 1; i < p.length; i++) { if (dist(p[i - 1], p[i]) < .5) continue; rs.push(await radarScan(p[i - 1], p[i])); } if (!rs.length || rs.every(r => !r.ok)) return { ok: false }; const t = { ok: true, near: 0, strongNear: 0, strongWide: 0 }; rs.forEach(r => { if (r.ok) { t.near += r.near; t.strongNear += r.strongNear; t.strongWide += r.strongWide; } }); return t; }
+async function radarScanPath(p) { const rs = []; for (let i = 1; i < p.length; i++) { if (dist(p[i - 1], p[i]) < .5) continue; rs.push(await radarScan(p[i - 1], p[i])); } if (!rs.length || rs.every(r => !r.ok)) return { ok: false }; const t = { ok: true, near: 0, strongNear: 0, strongWide: 0 }; rs.forEach(r => { if (r.ok) { t.near += r.near; t.strongNear += r.strongNear; t.strongWide += r.strongWide; if (r.at && (!t.at || r.at.r < t.at.r)) t.at = r.at; } }); return t; }
 const ltgSay = l => !l ? null : l.near <= RT.strongNoGoNm ? [1, 'lightning within ' + Math.round(RT.strongNoGoNm * SMI) + ' mi of the route'] : l.near <= 25 ? [0, 'lightning within 29 mi of the route'] : null;
 function verdict(fcs, metars, tafs, radar, names, ltg) {
   const nogo = [], caut = [], bad = [], nowS = Date.now() / 1000;
@@ -1389,7 +1393,7 @@ function verdict(fcs, metars, tafs, radar, names, ltg) {
   metars.forEach(m => { const nm = APT[m.icaoId] || m.icaoId, ng = wxNoGo(m); const why = ng || (/TS/.test(m.wxString || '') ? 'thunderstorm' : ''); if (why) { const line = nm + ': ' + why; nogo.push(line); bad.push({ m, why, line }); } else { const ca = cautionOf(m); if (ca) caut.push(nm + ': ' + ca); } });
   (tafs || []).forEach(t => { const nm = APT[t.icaoId] || t.icaoId; (t.fcsts || []).forEach(f => { if (f.timeTo < nowS || f.timeFrom > nowS + RT.hoursNoGo * 3600) return; const ng = wxNoGo(f); if (ng) nogo.push(nm + ' forecast: ' + ng); else if (/TS/.test(f.wxString || '')) nogo.push('thunderstorms forecast at ' + nm); else if (cautionOf(f)) caut.push(nm + ' forecast: ' + cautionOf(f)); else if (tafCat(f) === 'MVFR') caut.push('marginal weather forecast at ' + nm); }); });
   let radarNote = '';
-  if (radar && radar.ok) { if (radar.strongNear) nogo.push('strong radar echo (storm) within ' + Math.round(RT.strongNoGoNm * SMI) + ' mi of the route'); else if (radar.near) caut.push('rain on radar within ' + Math.round(RT.anyCautionNm * SMI) + ' mi of the route'); if (!radar.strongNear && radar.strongWide) caut.push('strong radar echo within ' + Math.round(RT.strongCautionNm * SMI) + ' mi of the route'); }
+  if (radar && radar.ok) { const at = radar.at ? ', nearest is ' + Math.round(radar.at.r * SMI) + ' mi off the route, ' + trkNear(radar.at.ll) : '', im = window._rv && window._rv.time ? '. Radar image ' + hhmm(window._rv.time) : ''; if (radar.strongNear) nogo.push('strong rain on radar within ' + Math.round(RT.strongNoGoNm * SMI) + ' mi of the route, possible storm' + at + im); else if (radar.near) caut.push('rain on radar within ' + Math.round(RT.anyCautionNm * SMI) + ' mi of the route'); if (!radar.strongNear && radar.strongWide) caut.push('strong rain on radar within ' + Math.round(RT.strongCautionNm * SMI) + ' mi of the route' + at + im); }
   else radarNote = 'Radar could not be read, so storms on radar were not checked. Look at the radar layer.';
   const ls = ltgSay(ltg); if (ls) (ls[0] ? nogo : caut).push(ls[1]); if (ltg === null) radarNote += (radarNote ? ' ' : '') + 'Lightning could not be read. Look at the lightning layer.';
   const u = a => a.filter((x, i) => a.indexOf(x) === i);
