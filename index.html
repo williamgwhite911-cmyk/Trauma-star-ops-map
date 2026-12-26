@@ -856,24 +856,29 @@ function plainWx(m) {
   const t = m.obsTime ? new Date(m.obsTime * 1000) : null; if (t) out.push('observed ' + Math.max(0, Math.round((Date.now() - t) / 60000)) + ' min ago');
   const s = out.join(', '); return (miss.length ? 'NOT REPORTED: ' + miss.join(', ') + '. ' : '') + s.charAt(0).toUpperCase() + s.slice(1) + '.';
 }
-/* AW139 single-pilot VFR minimums (set by the operator; edit in the Airport weather card) */
-let MINS = Object.assign({ dayCeil: 800, dayVis: 3, nightCeil: 800, nightVis: 3 }, (function () { try { return JSON.parse(localStorage.getItem('opsmapMins2') || '{}'); } catch (e) { return {}; } })());
+/* Trauma Star operating manual limits, given by the pilots on Dec 26, 2026. Visibility is in statute miles, the same as the airport reports.
+   Below these, 40 kt of wind or gust, or a storm within 20 nautical miles is NO GO. Gusts more than 12 kt above the wind are CAUTION. */
+const MINS = { dayCeil: 800, dayVis: 2, nightCeil: 800, nightVis: 3 }, WIND = { max: 40, spread: 12 };
+/* each pilot can keep his own higher limits on his device: below them is CAUTION. Blank = none */
+let MY = (function () { const g = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, cur = g('opsmapPilot'); if (cur) return cur;
+  const was = g('opsmapMins2') || {}, keep = {}; [['dayCeil', 800], ['dayVis', 3], ['nightCeil', 800], ['nightVis', 3]].forEach(x => { if (+was[x[0]] > x[1]) keep[x[0]] = +was[x[0]]; }); return keep; })();   // stricter numbers set before are kept as the pilot's own
 function sunElev(ms, lat, lon) { const d = ms / 86400000 + 2440587.5 - 2451545.0, g = (357.529 + 0.98560028 * d) * Math.PI / 180, q = 280.459 + 0.98564736 * d, L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * Math.PI / 180, e = (23.439 - 0.00000036 * d) * Math.PI / 180, dec = Math.asin(Math.sin(e) * Math.sin(L)), ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), gm = (280.46061837 + 360.98564736629 * d) % 360, H = (gm + lon) * Math.PI / 180 - ra, la = lat * Math.PI / 180; return Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H)) * 180 / Math.PI; }
 function minsAt(ms) { const night = sunElev(ms || Date.now(), 24.6, -81.5) < -6;   // night starts at the end of evening civil twilight (14 CFR 1.1)
-  return { night, ceil: night ? MINS.nightCeil : MINS.dayCeil, vis: night ? MINS.nightVis : MINS.dayVis }; }
+  return { night, ceil: night ? MINS.nightCeil : MINS.dayCeil, vis: night ? MINS.nightVis : MINS.dayVis, myCeil: +(night ? MY.nightCeil : MY.dayCeil) || 0, myVis: +(night ? MY.nightVis : MY.dayVis) || 0 }; }
 function renderMins() {
-  const mn = minsAt(), f = (id, v, st) => '<input type="number" id="' + id + '" value="' + v + '" step="' + st + '" min="0" style="width:84px;padding:6px;font-size:16px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)">';
-  $('minsBox').innerHTML = '<div style="padding:6px 8px;border-radius:8px;background:var(--panel2);margin-bottom:8px"><b>AW139 single-pilot VFR minimums</b> <span class="mut">(' + (mn.night ? 'NIGHT' : 'DAY') + ' now: ceiling ' + mn.ceil.toLocaleString() + ' ft, visibility ' + mn.vis + ' mi)</span> <button class="btn" id="minsEdit" style="padding:4px 10px">Edit</button>' +
-    '<div id="minsForm" style="display:none;margin-top:6px"><div class="row" style="flex-wrap:wrap;gap:8px">Day ceiling ft ' + f('mDC', MINS.dayCeil, 100) + ' Day visibility mi ' + f('mDV', MINS.dayVis, 0.5) + '</div><div class="row" style="flex-wrap:wrap;gap:8px;margin-top:6px">Night ceiling ft ' + f('mNC', MINS.nightCeil, 100) + ' Night visibility mi ' + f('mNV', MINS.nightVis, 0.5) + '</div><div class="mut" style="font-size:12px;margin-top:4px">Below these numbers an airport or forecast shows NO GO. Fog is always NO GO. Use your operator\'s approved minimums.</div></div></div>';
+  const mn = minsAt(), f = (id, k, st, l) => '<label style="display:block">' + l + '<br><input type="number" inputmode="decimal" id="' + id + '" data-my="' + k + '" value="' + (MY[k] || '') + '" placeholder="none" step="' + st + '" min="0" style="width:120px;min-height:44px;padding:6px;font-size:16px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)"></label>', on = Object.keys(MINS).some(k => +MY[k] > 0), n = x => x.toLocaleString();
+  $('minsBox').innerHTML = '<div style="padding:6px 8px;border-radius:8px;background:var(--panel2);margin-bottom:8px"><b>Operating manual limits, NO GO</b><br>Day: below ' + n(MINS.dayCeil) + ' ft or ' + MINS.dayVis + ' mi<br>Night: below ' + n(MINS.nightCeil) + ' ft or ' + MINS.nightVis + ' mi<br>Wind or gusts ' + WIND.max + ' kt or more. Storms within ' + Math.round(RT.strongNoGoNm * SMI) + ' mi (' + RT.strongNoGoNm + ' nautical). Fog.<br><b>It is ' + (mn.night ? 'NIGHT' : 'DAY') + ' now.</b>' +
+    '<div style="margin-top:6px"><b>My own limits, CAUTION</b><br>' + (on ? 'Day: ' + (MY.dayCeil ? n(+MY.dayCeil) + ' ft' : 'no ceiling set') + ', ' + (MY.dayVis ? MY.dayVis + ' mi' : 'no visibility set') + '<br>Night: ' + (MY.nightCeil ? n(+MY.nightCeil) + ' ft' : 'no ceiling set') + ', ' + (MY.nightVis ? MY.nightVis + ' mi' : 'no visibility set') : 'None set on this device.') + '</div><button class="btn" id="minsEdit" style="min-height:44px;margin-top:6px">' + (on ? 'Change my limits' : 'Set my limits') + '</button>' +
+    '<div id="minsForm" style="display:none;margin-top:6px"><div class="row" style="flex-wrap:wrap;gap:10px">' + f('mDC', 'dayCeil', 100, 'Day ceiling, ft') + f('mDV', 'dayVis', 0.5, 'Day visibility, mi') + '</div><div class="row" style="flex-wrap:wrap;gap:10px;margin-top:6px">' + f('mNC', 'nightCeil', 100, 'Night ceiling, ft') + f('mNV', 'nightVis', 0.5, 'Night visibility, mi') + '</div><div class="mut" style="font-size:13px;margin-top:4px">Saved on this device only. Below your own limits shows CAUTION. The operating manual limits always stay NO GO.</div></div></div>';
   $('minsEdit').onclick = () => { const x = $('minsForm'); x.style.display = x.style.display === 'none' ? 'block' : 'none'; };
-  ['mDC', 'mDV', 'mNC', 'mNV'].forEach(id => $(id).onchange = () => { const n = v => Math.max(0, +v || 0); MINS = { dayCeil: n($('mDC').value), dayVis: n($('mDV').value), nightCeil: n($('mNC').value), nightVis: n($('mNV').value) }; try { localStorage.setItem('opsmapMins2', JSON.stringify(MINS)); } catch (e) {} olKey = ''; loadMetars(); renderMins(); $('minsForm').style.display = 'block'; });
+  document.querySelectorAll('[data-my]').forEach(i => { i.onchange = () => { const k = i.dataset.my, v = +i.value || 0; if (v > 0 && v < MINS[k]) { toast('That is below the operating manual, so it was not saved', true); i.value = MY[k] || ''; return; } if (v > 0) MY[k] = v; else delete MY[k]; try { localStorage.setItem('opsmapPilot', JSON.stringify(MY)); } catch (e) {} olKey = ''; loadMetars(); drawGo(); renderMins(); $('minsForm').style.display = 'block'; }; });
 }
 function ceilOf(m) { let c = null; (m.clouds || []).forEach(x => { if ((x.cover === 'BKN' || x.cover === 'OVC' || x.cover === 'VV') && x.base != null && (c == null || x.base < c)) c = +x.base; }); return c; }
 function cautionOf(m) {
   const r = [], c = ceilOf(m), w = String(m.wxString || ''), v = m.visib == null ? null : parseFloat(String(m.visib).replace('+', '')), g = +m.wgst || 0, sp = +m.wspd || 0;
   const mn = minsAt(m.timeFrom ? m.timeFrom * 1000 : Date.now());
-  if (c != null && c <= mn.ceil + 700) r.push('ceiling ' + c.toLocaleString() + ' ft'); if (v != null && v < mn.vis + 2) r.push('visibility ' + v + ' mi');
-  if (g >= 25) r.push('gusts ' + g + ' kt'); else if (sp >= 20) r.push('wind ' + sp + ' kt'); if (/TS/.test(w)) r.push('thunderstorms'); else if (/\+RA|\+SH/.test(w)) r.push('heavy rain');
+  if (c != null && c < mn.myCeil) r.push('ceiling ' + c.toLocaleString() + ' ft, below your own limit of ' + mn.myCeil.toLocaleString()); else if (c != null && c <= mn.ceil + 700) r.push('ceiling ' + c.toLocaleString() + ' ft'); if (v != null && v < mn.myVis) r.push('visibility ' + v + ' mi, below your own limit of ' + mn.myVis); else if (v != null && v < mn.vis + 2) r.push('visibility ' + v + ' mi');
+  if (g >= 25) r.push('gusts ' + g + ' kt'); else if (sp >= 20) r.push('wind ' + sp + ' kt'); if (g - sp > WIND.spread) r.push('gusts ' + (g - sp) + ' kt above the wind'); if (/TS/.test(w)) r.push('thunderstorms'); else if (/\+RA|\+SH/.test(w)) r.push('heavy rain');
   if (!r.length && m.fltCat === 'MVFR') r.push('marginal VFR'); return r.join(', ');
 }
 let metarOpen = false;
@@ -928,6 +933,7 @@ function wxNoGo(m) {
   const why = [], c = ceilOf(m), w = String(m.wxString || ''), mn = minsAt(m.timeFrom ? m.timeFrom * 1000 : Date.now()), v = m.visib == null ? null : parseFloat(String(m.visib).replace('+', ''));
   if (c != null && c < mn.ceil) why.push('ceiling ' + c.toLocaleString() + ' ft, minimum ' + mn.ceil.toLocaleString());
   if (v != null && v < mn.vis) why.push('visibility ' + v + ' mi, minimum ' + mn.vis);
+  const wd = Math.max(+m.wspd || 0, +m.wgst || 0); if (wd >= WIND.max) why.push((+m.wgst >= WIND.max ? 'gusts ' : 'wind ') + wd + ' kt, limit ' + WIND.max);
   if (/(^|\s)[-+]?(VC)?(MI|BC|PR|BL|DR)?FG/.test(w) || /\bFG\b/.test(w)) why.push('fog');
   if (!why.length && m.fltCat === 'LIFR') why.push('below VFR minimums');
   return why.join(', ');
@@ -1210,7 +1216,8 @@ function rateGo(now) {
   const v = verdict([], mets, g.tafs || [], g.radar, []); out.nogo = v.nogo.slice(); out.caut = v.caut.slice(); out.bad = v.bad.slice();
   mets.forEach(m => { const c = cautionOf(m); if (c && !wxNoGo(m)) out.caut.push((APT[m.icaoId] || m.icaoId) + ': ' + c); });
   if (fresh(sB) && !wxNoGo(sB.m)) { const late = wxNoGo(Object.assign({}, sB.m, { timeFrom: lv / 1000 })); if (late) { const line = 'landing after dark, below night minimums: ' + late; out.nogo.push(line); out.bad.push({ m: sB.m, why: line, line }); } }
-  if (g.ltg) { if (g.ltg.near <= 10) out.nogo.push('lightning within 12 mi of the route'); else if (g.ltg.near <= 25) out.caut.push('lightning within 29 mi of the route'); }
+  const ls = ltgSay(g.ltg); if (ls) (ls[0] ? out.nogo : out.caut).push(ls[1]);
+  if (fresh(sB) && !minsAt(now).night && minsAt(lv).night) { const f = Object.assign({}, sB.m, { timeFrom: lv / 1000 }), c = wxNoGo(f) ? '' : cautionOf(f); if (/your own limit/.test(c)) out.caut.push('landing after dark: ' + c); }
   if (!minsAt(now).night && minsAt(lv).night) out.caut.push('landing after dark, night minimums apply');
   const rv = window._routeV; if (rv && rv.key === g.key && now - rv.t < 600000) { const live = mets.map(m => m.icaoId), extra = rv.v.bad.filter(b => live.indexOf(b.m.icaoId) < 0), seen = rv.v.bad.filter(b => live.indexOf(b.m.icaoId) >= 0).map(b => b.line); out.bad.push(...extra); out.nogo.push(...rv.v.nogo.filter(x => seen.indexOf(x) < 0)); out.caut.push(...rv.v.caut); }   // an airport already rated above uses its newest reading only
   const okRadar = g.radar && g.radar.ok; if (!okRadar) out.miss.push('radar'); if (!g.ltg) out.miss.push('lightning'); if (!g.tafs) out.miss.push('airport forecasts');
@@ -1337,25 +1344,25 @@ const WMO = { 0: 'clear', 1: 'mostly clear', 2: 'partly cloudy', 3: 'overcast', 
 function tafCat(f) { let ceil = null; (f.clouds || []).forEach(c => { if ((c.cover === 'BKN' || c.cover === 'OVC' || c.cover === 'VV') && c.base != null && (ceil == null || c.base < ceil)) ceil = c.base; }); const v = f.visib == null ? 10 : parseFloat(String(f.visib).replace('+', '')); if (v < 1 || (ceil != null && ceil < 500)) return 'LIFR'; if (v < 3 || (ceil != null && ceil < 1000)) return 'IFR'; if (v <= 5 || (ceil != null && ceil < 3000)) return 'MVFR'; return 'VFR'; }
 function hhmm(t) { return new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
 /* ---- route weather verdict ---- */
-const RT = { strongNoGoNm: 10, anyCautionNm: 10, strongCautionNm: 25, gustCaution: 25, visNoGo: 3, visCaution: 5, rainProbCaution: 60, hoursNoGo: 3, hoursCaution: 6 };
+const RT = { strongNoGoNm: 20, anyCautionNm: 10, strongCautionNm: 25, gustCaution: 25, visNoGo: 3, visCaution: 5, rainProbCaution: 60, hoursNoGo: 3, hoursCaution: 6 };
 const tileCache = {};
 function tileImg(z, x, y) {
   const rv = window._rv; if (!rv || !rv.path) return Promise.resolve(null); const k = z + '/' + x + '/' + y;
-  if (!tileCache[k] || Date.now() - tileCache[k].t > 240000) tileCache[k] = { t: Date.now(), p: new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.getImageData(0, 0, 1, 1); res(g); } catch (e) { res(null); } }; im.onerror = () => res(null); im.src = rv.host + rv.path + '/256/' + k + '/2/1_1.png'; setTimeout(() => res(null), 8000); }) };
+  if (!tileCache[k] || Date.now() - tileCache[k].t > 240000) tileCache[k] = { t: Date.now(), p: new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(im, 0, 0); res(g.getImageData(0, 0, 256, 256).data); } catch (e) { res(null); } }; im.onerror = () => res(null); im.src = rv.host + rv.path + '/256/' + k + '/2/1_1.png'; setTimeout(() => res(null), 8000); }) };
   return tileCache[k].p;
 }
 async function radarAt(lat, lon) {
   const z = 7, n = 2 ** z, x = (lon + 180) / 360 * n, la = lat * Math.PI / 180, y = (1 - Math.log(Math.tan(la) + 1 / Math.cos(la)) / Math.PI) / 2 * n;
   const g = await tileImg(z, Math.floor(x), Math.floor(y)); if (!g) return null;
-  const d = g.getImageData(Math.floor((x % 1) * 256), Math.floor((y % 1) * 256), 1, 1).data;
+  const i = (Math.floor((y % 1) * 256) * 256 + Math.floor((x % 1) * 256)) * 4, d = [g[i], g[i + 1], g[i + 2], g[i + 3]];
   if (d[3] < 25) return 0; return (d[0] > d[2] + 30) ? 2 : 1;
 }
-async function radarScan(A, B) {
-  const len = dist(A, B), steps = Math.max(2, Math.ceil(len / 4)), pts = [], br = brg(A, B), ret = { near: 0, strongNear: 0, strongWide: 0, ok: true };
-  for (let i = 0; i <= steps; i++) { const base = move(A, br, len * i / steps); pts.push([base, 0]); [90, 270].forEach(o => { [10, 25].forEach(r => pts.push([move(base, (br + o) % 360, r), r])); }); }
+async function radarScan(A, B) {   // every 2 nautical miles over the whole area within 25 of the line, takeoff and landing included
+  const len = dist(A, B), br = brg(A, B), pts = [], ret = { near: 0, strongNear: 0, strongWide: 0, ok: true }, W = RT.strongCautionNm;
+  for (let u = -W; u <= len + W; u += 2) { const o = u < 0 ? -u : u > len ? u - len : 0, base = move(A, u < 0 ? (br + 180) % 360 : br, Math.abs(u)); for (let v = -W; v <= W; v += 2) { const d = Math.hypot(o, v); if (d <= W) pts.push([v ? move(base, (br + (v < 0 ? 270 : 90)) % 360, Math.abs(v)) : base, d]); } }
   const vals = await Promise.all(pts.map(p => radarAt(p[0][0], p[0][1])));
   if (vals.every(v => v == null)) return { ok: false };
-  pts.forEach((p, i) => { const v = vals[i]; if (!v) return; const r = p[1]; if (r <= RT.anyCautionNm) { ret.near++; if (v === 2 && r <= RT.strongNoGoNm) ret.strongNear++; } if (v === 2 && r <= RT.strongCautionNm) ret.strongWide++; });
+  pts.forEach((p, i) => { const v = vals[i]; if (!v) return; const r = p[1]; if (r <= RT.anyCautionNm) ret.near++; if (v === 2 && r <= RT.strongNoGoNm) ret.strongNear++; if (v === 2 && r <= RT.strongCautionNm) ret.strongWide++; });
   return ret;
 }
 const CHAIN = [[24.556, -81.759], [24.585, -81.668], [24.655, -81.54], [24.667, -81.37], [24.69, -81.20], [24.726, -81.051], [24.82, -80.81], [24.92, -80.63], [25.011, -80.516], [25.087, -80.447], [25.30, -80.38], [25.47, -80.33], [25.60, -80.28], [25.72, -80.22]];
@@ -1369,19 +1376,21 @@ function chainPath(A, B) {
 function pathLen(p) { let t = 0; for (let i = 1; i < p.length; i++) t += dist(p[i - 1], p[i]); return t; }
 function pointAt(p, f) { const tot = pathLen(p); let want = tot * f; for (let i = 1; i < p.length; i++) { const d = dist(p[i - 1], p[i]); if (want <= d || i === p.length - 1) { const k = d ? Math.min(1, want / d) : 0; return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k]; } want -= d; } return p[0]; }
 async function radarScanPath(p) { const rs = []; for (let i = 1; i < p.length; i++) { if (dist(p[i - 1], p[i]) < .5) continue; rs.push(await radarScan(p[i - 1], p[i])); } if (!rs.length || rs.every(r => !r.ok)) return { ok: false }; const t = { ok: true, near: 0, strongNear: 0, strongWide: 0 }; rs.forEach(r => { if (r.ok) { t.near += r.near; t.strongNear += r.strongNear; t.strongWide += r.strongWide; } }); return t; }
-function verdict(fcs, metars, tafs, radar, names) {
+const ltgSay = l => !l ? null : l.near <= RT.strongNoGoNm ? [1, 'lightning within ' + Math.round(RT.strongNoGoNm * SMI) + ' mi of the route'] : l.near <= 25 ? [0, 'lightning within 29 mi of the route'] : null;
+function verdict(fcs, metars, tafs, radar, names, ltg) {
   const nogo = [], caut = [], bad = [], nowS = Date.now() / 1000;
   fcs.forEach((r, i) => { const nm = (names || ['takeoff', 'midpoint', 'landing'])[i]; if (!r || !r.hourly) return; const H = r.hourly;
     for (let k = 0; k < Math.min(8, H.time.length); k++) { const code = H.weather_code[k], gust = H.wind_gusts_10m[k], vis = H.visibility[k] != null ? H.visibility[k] / 1609.34 : null, pp = H.precipitation_probability[k];
       if (code >= 95 && k <= RT.hoursNoGo) nogo.push('thunderstorms forecast near ' + nm + ' within ' + Math.max(k, 1) + ' h');
       else if (code >= 95 && k <= RT.hoursCaution) caut.push('thunderstorms possible near ' + nm + ' in ' + k + ' h');
-      if (k <= 4) { if (vis != null && vis < minsAt().vis) nogo.push('visibility ' + vis.toFixed(1) + ' mi near ' + nm); else if (vis != null && vis < (minsAt().vis + 2)) caut.push('reduced visibility near ' + nm); if (gust >= RT.gustCaution) caut.push('gusts ' + Math.round(gust) + ' kt near ' + nm); if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) caut.push('rain near ' + nm); else if (pp != null && pp >= RT.rainProbCaution) caut.push('rain likely near ' + nm); }
+      if (k <= 4) { if (vis != null && vis < minsAt().vis) nogo.push('visibility ' + vis.toFixed(1) + ' mi near ' + nm); else if (vis != null && vis < Math.max(minsAt().vis + 2, minsAt().myVis)) caut.push('reduced visibility near ' + nm); const ws = H.wind_speed_10m ? H.wind_speed_10m[k] : 0; if (Math.max(gust, ws) >= WIND.max) nogo.push('wind ' + Math.round(Math.max(gust, ws)) + ' kt near ' + nm + ', limit ' + WIND.max); else if (gust >= RT.gustCaution) caut.push('gusts ' + Math.round(gust) + ' kt near ' + nm); if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) caut.push('rain near ' + nm); else if (pp != null && pp >= RT.rainProbCaution) caut.push('rain likely near ' + nm); }
     } });
-  metars.forEach(m => { const nm = APT[m.icaoId] || m.icaoId, ng = wxNoGo(m); const why = ng || (/TS/.test(m.wxString || '') ? 'thunderstorm' : ''); if (why) { const line = nm + ': ' + why; nogo.push(line); bad.push({ m, why, line }); } else if (m.fltCat === 'MVFR') caut.push('marginal weather at ' + nm); });
-  (tafs || []).forEach(t => { const nm = APT[t.icaoId] || t.icaoId; (t.fcsts || []).forEach(f => { if (f.timeTo < nowS || f.timeFrom > nowS + RT.hoursNoGo * 3600) return; const ng = wxNoGo(f); if (ng) nogo.push(nm + ' forecast: ' + ng); else if (/TS/.test(f.wxString || '')) nogo.push('thunderstorms forecast at ' + nm); else if (tafCat(f) === 'MVFR') caut.push('marginal weather forecast at ' + nm); }); });
+  metars.forEach(m => { const nm = APT[m.icaoId] || m.icaoId, ng = wxNoGo(m); const why = ng || (/TS/.test(m.wxString || '') ? 'thunderstorm' : ''); if (why) { const line = nm + ': ' + why; nogo.push(line); bad.push({ m, why, line }); } else { const ca = cautionOf(m); if (ca) caut.push(nm + ': ' + ca); } });
+  (tafs || []).forEach(t => { const nm = APT[t.icaoId] || t.icaoId; (t.fcsts || []).forEach(f => { if (f.timeTo < nowS || f.timeFrom > nowS + RT.hoursNoGo * 3600) return; const ng = wxNoGo(f); if (ng) nogo.push(nm + ' forecast: ' + ng); else if (/TS/.test(f.wxString || '')) nogo.push('thunderstorms forecast at ' + nm); else if (cautionOf(f)) caut.push(nm + ' forecast: ' + cautionOf(f)); else if (tafCat(f) === 'MVFR') caut.push('marginal weather forecast at ' + nm); }); });
   let radarNote = '';
   if (radar && radar.ok) { if (radar.strongNear) nogo.push('strong radar echo (storm) within ' + Math.round(RT.strongNoGoNm * SMI) + ' mi of the route'); else if (radar.near) caut.push('rain on radar within ' + Math.round(RT.anyCautionNm * SMI) + ' mi of the route'); if (!radar.strongNear && radar.strongWide) caut.push('strong radar echo within ' + Math.round(RT.strongCautionNm * SMI) + ' mi of the route'); }
   else radarNote = 'Radar could not be read, so storms on radar were not checked. Look at the radar layer.';
+  const ls = ltgSay(ltg); if (ls) (ls[0] ? nogo : caut).push(ls[1]); if (ltg === null) radarNote += (radarNote ? ' ' : '') + 'Lightning could not be read. Look at the lightning layer.';
   const u = a => a.filter((x, i) => a.indexOf(x) === i);
   return { level: nogo.length ? 'NOGO' : (caut.length ? 'CAUTION' : 'GO'), nogo: u(nogo), caut: u(caut), bad, radarNote };
 }
@@ -1401,14 +1410,14 @@ async function tripGo(refresh, mode) {
   const spots = mode === 'chain' ? [['Takeoff', A.ll], ['One third of the way', pointAt(path, 1 / 3)], ['Two thirds of the way', pointAt(path, 2 / 3)], ['Landing', B.ll]] : [['Takeoff', A.ll], ['Midpoint', mid], ['Landing', B.ll]];
   const chk = path.concat(spots.map(x => x[1]));
   const near = Object.keys(APT_LL).filter(k => Math.min.apply(null, chk.map(c => dist(APT_LL[k], c))) <= 15);
-  const [fc, tafRes, radar] = await Promise.all([
+  const [fc, tafRes, radar, ltg] = await Promise.all([
     Promise.allSettled(spots.map(s => getJson('https://api.open-meteo.com/v1/forecast?latitude=' + s[1][0].toFixed(3) + '&longitude=' + s[1][1].toFixed(3) + '&hourly=temperature_2m,precipitation_probability,weather_code,visibility,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover&wind_speed_unit=kn&temperature_unit=fahrenheit&forecast_hours=8&timezone=America%2FNew_York', 12000))),
     near.length ? getJson(RELAY + '?taf=' + near.join(','), 12000).catch(() => null) : Promise.resolve([]),
-    radarScanPath(path).catch(() => ({ ok: false }))
+    radarScanPath(path).catch(() => ({ ok: false })), ltgScan(path).catch(() => null)
   ]);
   const tafArr = Array.isArray(tafRes) ? tafRes : [], tafFail = near.length && !Array.isArray(tafRes);
   const mets = (window._metars || []).filter(m => near.indexOf(m.icaoId) >= 0);
-  const v = verdict(fc.map(r => r.status === 'fulfilled' ? r.value : null), mets, tafArr, radar, spots.map(x => x[0].toLowerCase())), st = VSTYLE[v.level];
+  const v = verdict(fc.map(r => r.status === 'fulfilled' ? r.value : null), mets, tafArr, radar, spots.map(x => x[0].toLowerCase()), ltg), st = VSTYLE[v.level];
   const big = '<div class="' + st[3] + '" style="background:' + st[1] + ';color:' + st[2] + ';font-weight:900;font-size:26px;text-align:center;padding:14px 8px;border-radius:10px;margin:6px 0;letter-spacing:.5px">' + st[0] + '</div>';
   const why = (v.nogo.length ? '<div style="font-weight:800;color:#ff6b81">' + v.nogo.map(x => { const b = v.bad.find(y => y.line === x); return b ? stamp(b.m) + '<br>' + esc(b.why) : esc(x); }).join('<br>') + '</div>' : '') + (v.caut.length ? '<div style="font-weight:700;color:#ffd600">' + v.caut.map(esc).join('<br>') + '</div>' : '') + (!v.nogo.length && !v.caut.length ? '<div class="mut">No storms, low ceilings or fog found along the route.</div>' : '') + (v.radarNote ? '<div class="mut">' + esc(v.radarNote) + '</div>' : '') + (fc.every(r => r.status !== 'fulfilled') ? '<div class="mut">General forecast unavailable, so this rating uses airport weather and radar only.</div>' : '') + (tafFail ? '<div class="mut">Airport forecasts unavailable.</div>' : '');
   tripLine.setStyle({ color: v.level === 'GO' ? '#00c853' : v.level === 'CAUTION' ? '#ffd600' : '#ff1744', weight: 5, dashArray: null });
@@ -1621,8 +1630,8 @@ async function loadOutlook() {
     const da = days(a.hourly), db = days(b.hourly);
     const rate = o => { const why = []; let lvl = 0; const up = (l, w) => { lvl = Math.max(lvl, l); why.push(w); };
       if (o.ts.length) up(o.pop >= 50 ? 2 : 1, 'thunderstorms ' + (o.ts.length > 1 ? hh(o.ts[0]) + ' to ' + hh(o.ts[o.ts.length - 1]) : hh(o.ts[0])));
-      if (o.gust >= 35) up(2, 'gusts ' + Math.round(o.gust) + ' kt'); else if (o.gust >= 25) up(1, 'gusts ' + Math.round(o.gust) + ' kt');
-      if (o.vis < MINS.dayVis) up(2, 'visibility under ' + MINS.dayVis + ' mi'); else if (o.vis < MINS.dayVis + 2) up(1, 'low visibility'); if (o.fog) up(1, 'fog possible'); if (o.pop >= 40 && !o.ts.length) up(1, 'rain ' + o.pop + '%');
+      if (o.gust >= WIND.max) up(2, 'gusts ' + Math.round(o.gust) + ' kt'); else if (o.gust >= 25) up(1, 'gusts ' + Math.round(o.gust) + ' kt');
+      if (o.vis < MINS.dayVis) up(2, 'visibility under ' + MINS.dayVis + ' mi'); else if (o.vis < Math.max(MINS.dayVis + 2, +MY.dayVis || 0)) up(1, 'low visibility'); if (o.fog) up(1, 'fog possible'); if (o.pop >= 40 && !o.ts.length) up(1, 'rain ' + o.pop + '%');
       return { lvl, why: why.join(', ') || 'light wind, little rain' }; };
     const hh = h => (h % 12 || 12) + (h < 12 ? ' AM' : ' PM'), col = ['#4ade80', '#fbbf24', '#ff3b57'], word = ['GO', 'CAUTION', 'NO GO'];
     const cell = o => { const r = rate(o); return '<div style="border-left:6px solid ' + col[r.lvl] + ';padding:4px 8px;background:var(--panel2);border-radius:6px"><b style="color:' + col[r.lvl] + '">' + word[r.lvl] + '</b> <span style="font-size:13px">' + esc(r.why) + '</span></div>'; };
